@@ -1,0 +1,2488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FriCarne POS | Sistema Punto de Venta</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono para tickets y báscula -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome para iconos claros y profesionales -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        fricarne: {
+                            50: '#fef2f2',
+                            100: '#fee2e2',
+                            600: '#cc031b',
+                            700: '#a80216',
+                            800: '#830112',
+                            900: '#5c000c',
+                            950: '#2a0006',
+                        },
+                        ink: '#0a0607',
+                        ice: '#dbeff8',
+                        _x: {
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Ajustes personalizados para scrollbar y experiencia POS */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .font-mono-num { font-variant-numeric: tabular-nums; }
+        
+        /* Ticket térmico 80 mm (área imprimible ~72 mm) */
+        @page { size: 80mm auto; margin: 0; }
+        #thermal-root { display: none; }
+        @media print {
+            html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+            body > *:not(#thermal-root) { display: none !important; }
+            .no-print { display: none !important; }
+            #thermal-root {
+                display: block !important; width: 72mm; margin: 0 auto; padding: 2mm 0 8mm;
+                background: #fff; color: #000; font-family: 'JetBrains Mono', ui-monospace, monospace;
+                font-size: 11px; line-height: 1.3; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+            #thermal-root * { color: #000 !important; background: transparent !important; box-shadow: none !important; border-color: #000 !important; }
+            #thermal-root img { display: block; width: 80%; margin: 0 auto 2mm; image-rendering: pixelated; }
+            #thermal-root [class*="text-[10px]"] { font-size: 11px !important; }
+            #thermal-root > * { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased selection:bg-fricarne-700 selection:text-white overflow-x-hidden">
+
+    <!-- Contenedor Principal App -->
+    <div id="app" class="min-h-screen flex flex-col">
+        
+        <!-- BARRA SUPERIOR CORPORATIVA FRICARNE -->
+        <header class="bg-ink border-b-[3px] border-fricarne-600 text-white shadow-md z-30">
+            <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <!-- Logo y Marca -->
+                <div class="flex items-center gap-3">
+                    <img src="data:image/png;base64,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" alt="FriCarne" class="h-11 w-auto">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">Punto de venta</h1>
+                            <span class="hidden sm:inline-block text-[10px] uppercase tracking-wider bg-fricarne-950/60 text-fricarne-100 px-2 py-0.5 rounded-full border border-white/10">Multicaja v2.6</span>
+                        </div>
+                        <p class="text-[11px] text-fricarne-200 mt-0.5">Carnes Selectas, Embutidos & Lácteos • Caja #01</p>
+                    </div>
+                </div>
+
+                <!-- Navegación Principal Estilo Eleventa (Pestañas Superiores) -->
+                <nav class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto py-1 w-full lg:w-auto order-3 lg:order-2">
+                    <button onclick="switchTab('ventas')" id="nav-ventas" class="nav-btn active flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-fricarne-900 shadow-sm">
+                        <i class="fa-solid fa-cash-register"></i>
+                        <span>F1 Ventas</span>
+                    </button>
+                    <button onclick="switchTab('clientes')" id="nav-clientes" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-fricarne-100 hover:bg-white/10">
+                        <i class="fa-solid fa-users"></i>
+                        <span>Créditos / Clientes</span>
+                    </button>
+                    <button onclick="switchTab('productos')" id="nav-productos" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-fricarne-100 hover:bg-white/10">
+                        <i class="fa-solid fa-boxes-stacked"></i>
+                        <span>Productos e Inventario</span>
+                        <span id="badge-low-stock" class="hidden bg-ice text-ink text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
+                    <button onclick="switchTab('corte')" id="nav-corte" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-fricarne-100 hover:bg-white/10">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Corte de Caja</span>
+                    </button>
+                    <button onclick="switchTab('historial')" id="nav-historial" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-fricarne-100 hover:bg-white/10">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <span>Historial</span>
+                    </button>
+                </nav>
+
+                <!-- Info Cajero, Reloj y Botón Reset Demo -->
+                <div class="flex items-center gap-3 order-2 lg:order-3">
+                    <div class="hidden sm:flex flex-col text-right">
+                        <span id="live-clock" class="text-xs font-mono font-bold text-ice">00:00:00</span>
+                        <span class="text-[11px] text-fricarne-200"><i class="fa-solid fa-user-check mr-1"></i>Cajero: <span id="cashier-name">Local</span><span id="build-tag" class="ml-1.5 text-[10px] opacity-60"></span></span>
+                    </div>
+                    <button onclick="confirmResetDemo()" title="Restaurar datos de prueba de FriCarne" class="p-2 rounded-lg bg-fricarne-950/50 hover:bg-fricarne-950 text-fricarne-200 hover:text-white border border-white/10 transition text-xs flex items-center gap-1.5">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span class="hidden md:inline">Demo</span>
+                    </button>
+                    <button id="btn-logout" onclick="logout()" title="Cerrar sesión" class="hidden p-2 rounded-lg bg-fricarne-950/50 hover:bg-fricarne-600 text-fricarne-200 hover:text-white border border-white/10 transition text-xs"><i class="fa-solid fa-right-from-bracket"></i></button>
+                </div>
+            </div>
+        </header>
+
+        <!-- CONTENIDO DINÁMICO DE MÓDULOS -->
+        <main class="flex-1 max-w-[1600px] w-full mx-auto p-2 sm:p-4 flex flex-col">
+
+            <!-- ========================================== -->
+            <!-- MÓDULO 1: VENTAS (CAJA PRINCIPAL)          -->
+            <!-- ========================================== -->
+            <section id="view-ventas" class="flex-1 flex flex-col gap-3">
+                
+                <!-- Barra de Escaneo / Búsqueda Rápida y Accesos Directos -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3">
+                    <div class="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center">
+                        <!-- Input Código / Búsqueda -->
+                        <div class="relative flex-1">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-fricarne-700">
+                                <i class="fa-solid fa-barcode text-lg"></i>
+                            </div>
+                            <input type="text" id="barcode-input" autocomplete="off"
+                                placeholder="Escribe código de barras o nombre del corte/producto y presiona ENTER..."
+                                class="w-full pl-11 pr-24 py-3 bg-slate-50 border-2 border-slate-300 focus:border-fricarne-700 focus:bg-white rounded-xl text-sm sm:text-base font-medium outline-none transition">
+                            <button onclick="addProductFromInput()" class="absolute right-1.5 top-1.5 bottom-1.5 px-3.5 bg-fricarne-700 hover:bg-fricarne-800 text-white font-semibold rounded-lg text-xs sm:text-sm transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus"></i> Agregar
+                            </button>
+
+                            <!-- Dropdown de autocompletado rápido -->
+                            <div id="search-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-72 overflow-y-auto divide-y divide-slate-100">
+                            </div>
+                        </div>
+
+                        <!-- Botonera de Acciones Rápidas Estilo Eleventa (F2, F10, Entradas/Salidas) -->
+                        <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
+                            <button onclick="openSearchModal()" class="flex-1 sm:flex-none px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                <span class="bg-slate-700 text-white px-1.5 py-0.5 rounded text-[10px]">F2</span>
+                                <i class="fa-solid fa-magnifying-glass"></i> Buscar
+                            </button>
+                            <button onclick="openCommonProductModal()" class="flex-1 sm:flex-none px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                <span class="bg-slate-700 text-white px-1.5 py-0.5 rounded text-[10px]">F10</span>
+                                <i class="fa-solid fa-tag"></i> Común
+                            </button>
+                            <button onclick="openCashMovementModal('entrada')" class="flex-1 sm:flex-none px-3 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-arrow-down-to-bracket"></i> Entrada
+                            </button>
+                            <button onclick="openCashMovementModal('salida')" class="flex-1 sm:flex-none px-3 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-arrow-up-from-bracket"></i> Salida
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Pestañas de Múltiples Tickets (Ticket 1, Ticket 2...) -->
+                    <div class="flex items-center gap-1.5 mt-3 pt-2.5 border-t border-slate-100 overflow-x-auto">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1"><i class="fa-solid fa-receipt mr-1"></i>Tickets:</span>
+                        <div id="ticket-tabs-container" class="flex items-center gap-1.5">
+                            <!-- Generado dinámicamente -->
+                        </div>
+                        <button onclick="createNewTicket()" title="Nuevo Ticket en Espera (F3)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-fricarne-50 text-slate-600 hover:text-fricarne-700 border border-dashed border-slate-300 text-xs font-bold transition flex items-center gap-1">
+                            <i class="fa-solid fa-plus"></i> Nuevo (F3)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Área Principal: Tabla de Productos del Ticket + Panel Lateral de Resumen y Cobro -->
+                <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3">
+                    
+                    <!-- Tabla del Ticket Activo (8 columnas en desktop) -->
+                    <div class="lg:col-span-8 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden min-h-[380px]">
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-800 text-white text-[11px] uppercase tracking-wider">
+                                        <th class="py-2.5 px-3 font-semibold">Código</th>
+                                        <th class="py-2.5 px-3 font-semibold">Descripción del Producto</th>
+                                        <th class="py-2.5 px-3 font-semibold text-right">Precio Unit.</th>
+                                        <th class="py-2.5 px-3 font-semibold text-center">Cant. / Peso</th>
+                                        <th class="py-2.5 px-3 font-semibold text-right">Importe</th>
+                                        <th class="py-2.5 px-3 font-semibold text-center">Exist.</th>
+                                        <th class="py-2.5 px-2 text-center w-10"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ticket-items-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Ítems dinámicos -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Estado Vacío del Ticket -->
+                        <div id="empty-ticket-state" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
+                            <div class="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-3 text-slate-300">
+                                <i class="fa-solid fa-basket-shopping text-2xl"></i>
+                            </div>
+                            <p class="font-semibold text-slate-600">El ticket actual está vacío</p>
+                            <p class="text-xs max-w-sm mt-1">Escanea un código de barras, busca un corte arriba o selecciona un producto frecuente en el panel derecho.</p>
+                        </div>
+
+                        <!-- Barra inferior del ticket -->
+                        <div class="bg-slate-50 border-t border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                            <div class="flex items-center gap-4">
+                                <span>Artículos: <strong id="ticket-item-count" class="text-slate-900">0</strong></span>
+                                <span id="wholesale-badge" class="hidden inline-flex items-center gap-1 text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full font-semibold">
+                                    <i class="fa-solid fa-tags"></i> Precio Mayoreo Aplicado
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="clearCurrentTicket()" class="text-red-600 hover:text-red-800 hover:bg-red-50 px-2.5 py-1 rounded-lg font-semibold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-trash-can"></i> Vaciar Ticket
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Derecho: Accesos Rápidos de Carnicería + Totales + Botón Cobrar (4 columnas) -->
+                    <div class="lg:col-span-4 flex flex-col gap-3">
+                        
+                        <!-- Teclas Rápidas de Productos Estrella FriCarne -->
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-bolt text-amber-500"></i> Cortes y Productos Rápidos
+                                </span>
+                                <span class="text-[10px] text-slate-400">Toque para agregar</span>
+                            </div>
+                            <div id="quick-products-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-1.5">
+                                <!-- Botones rápidos generados por JS -->
+                            </div>
+                        </div>
+
+                        <!-- Caja de Total y Botón Gigante de Cobro F12 -->
+                        <div class="bg-slate-900 text-white rounded-xl shadow-lg p-4 flex flex-col justify-between flex-1">
+                            <div>
+                                <div class="flex justify-between items-center text-xs text-slate-400 mb-1">
+                                    <span>Subtotal</span>
+                                    <span id="summary-subtotal" class="font-mono-num">C$ 0.00</span>
+                                </div>
+                                <div class="flex justify-between items-center text-xs text-emerald-400 mb-3">
+                                    <span>Ahorro Mayoreo</span>
+                                    <span id="summary-discount" class="font-mono-num">- C$ 0.00</span>
+                                </div>
+                                <div class="border-t border-slate-700/80 pt-3 flex items-baseline justify-between">
+                                    <span class="text-sm font-bold uppercase tracking-wider text-slate-300">Total a Pagar</span>
+                                    <span id="summary-total" class="text-3xl sm:text-4xl font-extrabold font-mono text-emerald-400 tracking-tight">C$ 0.00</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex flex-col gap-2">
+                                <button onclick="openCheckoutModal()" id="btn-checkout" class="w-full py-4 px-5 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white rounded-xl font-extrabold text-lg shadow-lg shadow-emerald-950/50 transition flex items-center justify-between">
+                                    <span class="flex items-center gap-2">
+                                        <i class="fa-solid fa-money-bill-wave"></i>
+                                        <span>COBRAR</span>
+                                    </span>
+                                    <span class="bg-emerald-800/80 border border-emerald-400/30 px-2.5 py-1 rounded-lg text-xs font-mono">F12</span>
+                                </button>
+                                <button onclick="reprintLastTicket()" class="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-print"></i> Reimprimir Último Ticket
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- MÓDULO 2: PRODUCTOS E INVENTARIO           -->
+            <!-- ========================================== -->
+            <section id="view-productos" class="hidden flex-1 flex flex-col gap-4">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-boxes-stacked text-fricarne-700"></i> Catálogo e Inventario FriCarne
+                        </h2>
+                        <p class="text-xs text-slate-500">Gestiona cortes por peso (granel), unidades, precios de mayoreo y existencias mínimas.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="inventory-search" oninput="renderInventoryTable()" placeholder="Filtrar producto o departamento..." class="px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:border-fricarne-700">
+                        <button onclick="openProductFormModal()" class="px-4 py-2 bg-fricarne-700 hover:bg-fricarne-800 text-white font-bold rounded-xl text-sm shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-plus"></i> Nuevo Producto
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tarjetas Resumen Inventario -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                        <span class="text-xs text-slate-500 font-semibold">Total Productos</span>
+                        <p id="inv-stat-total" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                        <span class="text-xs text-slate-500 font-semibold">Valor del Inventario (Costo)</span>
+                        <p id="inv-stat-cost" class="text-2xl font-extrabold text-slate-800 mt-1 font-mono-num">C$ 0.00</p>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                        <span class="text-xs text-slate-500 font-semibold">Valor Venta Estimado</span>
+                        <p id="inv-stat-retail" class="text-2xl font-extrabold text-emerald-600 mt-1 font-mono-num">C$ 0.00</p>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 shadow-sm">
+                        <span class="text-xs text-amber-800 font-semibold">Bajo Inventario (Alerta)</span>
+                        <p id="inv-stat-low" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+                    </div>
+                </div>
+
+                <!-- Tabla de Inventario -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex-1">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-800 text-white text-[11px] uppercase tracking-wider">
+                                    <th class="py-3 px-4">Código</th>
+                                    <th class="py-3 px-4">Producto</th>
+                                    <th class="py-3 px-4">Depto.</th>
+                                    <th class="py-3 px-4">Venta</th>
+                                    <th class="py-3 px-4 text-right">Costo</th>
+                                    <th class="py-3 px-4 text-right">P. Venta</th>
+                                    <th class="py-3 px-4 text-right">Mayoreo</th>
+                                    <th class="py-3 px-4 text-center">Existencia</th>
+                                    <th class="py-3 px-4 text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Filas generadas dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- MÓDULO 3: CLIENTES Y CRÉDITOS (FIADOS)     -->
+            <!-- ========================================== -->
+            <section id="view-clientes" class="hidden flex-1 flex flex-col gap-4">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-address-book text-fricarne-700"></i> Estado de Cuenta de Clientes y Créditos
+                        </h2>
+                        <p class="text-xs text-slate-500">Control de cuentas por cobrar, comedores, pulperías y clientes frecuentes.</p>
+                    </div>
+                    <button onclick="openClientFormModal()" class="px-4 py-2 bg-fricarne-700 hover:bg-fricarne-800 text-white font-bold rounded-xl text-sm shadow-sm transition flex items-center gap-2 self-start sm:self-auto">
+                        <i class="fa-solid fa-user-plus"></i> Nuevo Cliente
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="clients-grid">
+                    <!-- Tarjetas de clientes generadas dinámicamente -->
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- MÓDULO 4: CORTE DE CAJA Y MOVIMIENTOS      -->
+            <!-- ========================================== -->
+            <section id="view-corte" class="hidden flex-1 flex flex-col gap-4">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-calculator text-fricarne-700"></i> Corte de Turno / Corte del Día
+                        </h2>
+                        <p class="text-xs text-slate-500">Resumen financiero de ventas por forma de pago, entradas/salidas y efectivo esperado en gaveta.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="openCashMovementModal('entrada')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Entrada Efectivo
+                        </button>
+                        <button onclick="openCashMovementModal('salida')" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-minus"></i> Salida / Gasto
+                        </button>
+                        <button onclick="performCorteZ()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-lock"></i> Realizar Cierre Z (Cerrar Turno)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Resumen Numérico del Corte -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 text-xs font-bold">
+                            <span>VENTAS TOTALES</span>
+                            <i class="fa-solid fa-chart-line text-fricarne-600"></i>
+                        </div>
+                        <p id="corte-total-ventas" class="text-2xl font-extrabold text-slate-900 mt-2 font-mono-num">C$ 0.00</p>
+                        <span id="corte-tickets-count" class="text-[11px] text-slate-400">0 tickets cobrados</span>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 shadow-sm">
+                        <div class="flex items-center justify-between text-emerald-800 text-xs font-bold">
+                            <span>EFECTIVO EN GAVETA</span>
+                            <i class="fa-solid fa-money-bill-1-wave text-emerald-600"></i>
+                        </div>
+                        <p id="corte-efectivo-caja" class="text-2xl font-extrabold text-emerald-700 mt-2 font-mono-num">C$ 0.00</p>
+                        <span class="text-[11px] text-emerald-700/80">Fondo inicial + Ventas Efec. + Entradas - Salidas</span>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 text-xs font-bold">
+                            <span>TARJETA / TRANSFERENCIA</span>
+                            <i class="fa-solid fa-credit-card text-blue-600"></i>
+                        </div>
+                        <p id="corte-digital" class="text-2xl font-extrabold text-blue-700 mt-2 font-mono-num">C$ 0.00</p>
+                        <span class="text-[11px] text-slate-400">POS Bancario & Transferencias</span>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 text-xs font-bold">
+                            <span>GANANCIA ESTIMADA</span>
+                            <i class="fa-solid fa-sack-dollar text-amber-500"></i>
+                        </div>
+                        <p id="corte-ganancia" class="text-2xl font-extrabold text-slate-800 mt-2 font-mono-num">C$ 0.00</p>
+                        <span id="corte-creditos" class="text-[11px] text-amber-700 font-semibold">Créditos otorgados: C$ 0.00</span>
+                    </div>
+                </div>
+
+                <!-- Historial de Ventas y Movimientos de Caja -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- Últimas Ventas -->
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                        <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-700 flex items-center justify-between">
+                            <span><i class="fa-solid fa-receipt mr-1.5 text-fricarne-700"></i>Historial de Tickets Cobrados</span>
+                        </div>
+                        <div class="overflow-x-auto max-h-80">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-100 text-slate-600 uppercase">
+                                    <tr>
+                                        <th class="py-2 px-3">Folio</th>
+                                        <th class="py-2 px-3">Hora</th>
+                                        <th class="py-2 px-3">Método</th>
+                                        <th class="py-2 px-3 text-right">Total</th>
+                                        <th class="py-2 px-3 text-center">Ticket</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="corte-sales-list" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Entradas y Salidas -->
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                        <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-700 flex items-center justify-between">
+                            <span><i class="fa-solid fa-money-bill-transfer mr-1.5 text-fricarne-700"></i>Entradas y Salidas de Efectivo</span>
+                            <span class="text-xs font-normal text-slate-500">Fondo Inicial: <strong id="corte-fondo">C$ 1,000.00</strong>
+                                <button onclick="openFondoModal()" class="ml-2 px-2 py-0.5 rounded-md bg-fricarne-50 text-fricarne-700 font-semibold border border-fricarne-200">Cambiar</button></span>
+                        </div>
+                        <div class="overflow-x-auto max-h-80">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-100 text-slate-600 uppercase">
+                                    <tr>
+                                        <th class="py-2 px-3">Hora</th>
+                                        <th class="py-2 px-3">Tipo</th>
+                                        <th class="py-2 px-3">Concepto</th>
+                                        <th class="py-2 px-3 text-right">Monto</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="corte-movements-list" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section id="view-historial" class="hidden flex-1 flex flex-col gap-3">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3.5 flex flex-wrap items-center gap-2">
+                    <h2 class="font-bold text-slate-800 mr-auto"><i class="fa-solid fa-clock-rotate-left mr-1.5 text-fricarne-700"></i>Historial de ventas</h2>
+                    <button onclick="histShift(-1)" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-700" aria-label="Día anterior">&lsaquo;</button>
+                    <input id="hist-date" type="date" onchange="loadHistorial()" class="px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                    <button onclick="histShift(1)" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-700" aria-label="Día siguiente">&rsaquo;</button>
+                    <button onclick="histToday()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700">Hoy</button>
+                    <input id="hist-folio" type="number" inputmode="numeric" placeholder="Folio" onkeydown="if(event.key==='Enter')histSearch()" class="w-24 px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                    <button onclick="histSearch()" class="px-3 py-2 rounded-lg bg-fricarne-600 hover:bg-fricarne-700 text-white text-sm font-semibold">Buscar</button>
+                </div>
+                <div id="hist-summary" class="flex flex-wrap gap-2"></div>
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-slate-50 text-slate-500 text-[11px] uppercase">
+                                <tr><th class="text-left py-2 px-3">Folio</th><th class="text-left py-2 px-3">Fecha</th><th class="text-left py-2 px-3">Cajero</th><th class="text-left py-2 px-3">Pago</th><th class="text-right py-2 px-3">Total</th></tr>
+                            </thead>
+                            <tbody id="hist-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-400">Toca una venta para ver o reimprimir su ticket. Elige el día con las flechas o busca un folio de cualquier fecha.</p>
+            </section>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODALES DEL SISTEMA                        -->
+    <!-- ========================================== -->
+
+    <!-- 1. MODAL BÁSCULA / PESO A GRANEL (Estilo Eleventa) -->
+    <div id="modal-scale" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-fricarne-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-extrabold flex items-center gap-2">
+                    <i class="fa-solid fa-weight-scale text-amber-400"></i> Báscula Digital FriCarne
+                </h3>
+                <button onclick="closeModal('modal-scale')" class="text-white/70 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-5">
+                <p id="scale-product-name" class="font-extrabold text-lg text-slate-800">Lomo de Res</p>
+                <p class="text-xs text-slate-500 mb-4">Precio por Libra: <strong id="scale-unit-price" class="text-fricarne-700 font-mono">C$ 0.00</strong></p>
+
+                <!-- Pantalla estilo display digital de báscula -->
+                <div class="bg-slate-900 rounded-xl p-4 mb-4 border-2 border-slate-700">
+                    <label class="block text-[10px] uppercase tracking-wider text-emerald-400 font-bold mb-1">Peso en Libras (lb)</label>
+                    <input type="number" step="0.01" min="0.05" id="scale-weight-input" oninput="updateScaleCalc()"
+                        class="w-full bg-transparent text-right font-mono text-3xl font-extrabold text-emerald-400 outline-none" value="1.00">
+                    <div class="flex justify-between items-center mt-2 pt-2 border-t border-slate-800 text-xs">
+                        <span class="text-slate-400">Importe Total:</span>
+                        <span id="scale-total-display" class="font-mono font-bold text-amber-400 text-lg">C$ 0.00</span>
+                    </div>
+                </div>
+
+                <!-- Botones de pesos rápidos -->
+                <div class="grid grid-cols-4 gap-2 mb-5">
+                    <button type="button" onclick="setScaleWeight(0.5)" class="py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-mono text-xs font-bold text-slate-700">0.50 lb</button>
+                    <button type="button" onclick="setScaleWeight(1.0)" class="py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-mono text-xs font-bold text-slate-700">1.00 lb</button>
+                    <button type="button" onclick="setScaleWeight(2.0)" class="py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-mono text-xs font-bold text-slate-700">2.00 lb</button>
+                    <button type="button" onclick="setScaleWeight(5.0)" class="py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-mono text-xs font-bold text-slate-700">5.00 lb</button>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="closeModal('modal-scale')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm">Cancelar</button>
+                    <button onclick="confirmScaleWeight()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-md">Aceptar (Enter)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. MODAL DE COBRO (F12) -->
+    <div id="modal-checkout" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="font-extrabold text-lg flex items-center gap-2">
+                        <i class="fa-solid fa-cash-register text-emerald-400"></i> Cobrar Ticket
+                    </h3>
+                    <p class="text-xs text-slate-400">Selecciona la forma de pago</p>
+                </div>
+                <button onclick="closeModal('modal-checkout')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+
+            <div class="p-5">
+                <!-- Total Gigante -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center mb-4">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total a Cobrar</span>
+                    <p id="checkout-total-amount" class="text-4xl font-extrabold font-mono text-slate-900 mt-1">C$ 0.00</p>
+                </div>
+
+                <!-- Selector Método de Pago -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+                    <button type="button" onclick="selectPaymentMethod('efectivo')" id="pay-method-efectivo" class="pay-method-btn active p-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-900 flex flex-col items-center gap-1 font-bold text-xs">
+                        <i class="fa-solid fa-money-bill-wave text-lg text-emerald-600"></i>
+                        <span>Efectivo</span>
+                    </button>
+                    <button type="button" onclick="selectPaymentMethod('tarjeta')" id="pay-method-tarjeta" class="pay-method-btn p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-600 flex flex-col items-center gap-1 font-bold text-xs">
+                        <i class="fa-solid fa-credit-card text-lg text-blue-600"></i>
+                        <span>Tarjeta POS</span>
+                    </button>
+                    <button type="button" onclick="selectPaymentMethod('transferencia')" id="pay-method-transferencia" class="pay-method-btn p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-600 flex flex-col items-center gap-1 font-bold text-xs">
+                        <i class="fa-solid fa-mobile-screen-button text-lg text-purple-600"></i>
+                        <span>Transfer / BAC</span>
+                    </button>
+                    <button type="button" onclick="selectPaymentMethod('credito')" id="pay-method-credito" class="pay-method-btn p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-600 flex flex-col items-center gap-1 font-bold text-xs">
+                        <i class="fa-solid fa-user-clock text-lg text-amber-600"></i>
+                        <span>Crédito / Fiado</span>
+                    </button>
+                </div>
+
+                <!-- Panel Efectivo -->
+                <div id="checkout-cash-panel" class="space-y-3 mb-5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Pagó con (C$):</label>
+                        <input type="number" step="0.01" id="checkout-cash-received" oninput="calculateChange()"
+                            class="w-full px-4 py-3 bg-white border-2 border-slate-300 focus:border-emerald-600 rounded-xl font-mono text-2xl font-extrabold text-right outline-none">
+                    </div>
+                    <!-- Billetes rápidos -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setCashReceived('exact')" class="px-2.5 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 rounded-lg text-xs font-bold">Exacto</button>
+                        <button type="button" onclick="setCashReceived(100)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg font-mono text-xs font-bold">C$ 100</button>
+                        <button type="button" onclick="setCashReceived(200)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg font-mono text-xs font-bold">C$ 200</button>
+                        <button type="button" onclick="setCashReceived(500)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg font-mono text-xs font-bold">C$ 500</button>
+                        <button type="button" onclick="setCashReceived(1000)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg font-mono text-xs font-bold">C$ 1,000</button>
+                    </div>
+                    <div class="flex justify-between items-center bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                        <span class="font-bold text-amber-900 text-sm">Su Cambio:</span>
+                        <span id="checkout-change-amount" class="font-mono text-2xl font-extrabold text-amber-700">C$ 0.00</span>
+                    </div>
+                </div>
+
+                <!-- Panel Crédito (Selección de Cliente) -->
+                <div id="checkout-credit-panel" class="hidden space-y-3 mb-5">
+                    <label class="block text-xs font-bold text-slate-700">Seleccionar Cliente Autorizado:</label>
+                    <select id="checkout-client-select" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold outline-none focus:border-fricarne-700">
+                    </select>
+                    <p id="checkout-client-credit-info" class="text-xs text-slate-500"></p>
+                </div>
+
+                <!-- Panel Tarjeta / Transferencia -->
+                <div id="checkout-digital-panel" class="hidden space-y-2 mb-5">
+                    <label class="block text-xs font-bold text-slate-700">Referencia / Últimos 4 dígitos (Opcional):</label>
+                    <input type="text" id="checkout-ref-input" placeholder="Ej. Ref #84920" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:border-fricarne-700">
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="closeModal('modal-checkout')" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm">Cancelar</button>
+                    <button onclick="finalizeSale(true)" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-sm shadow-lg flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-print"></i> Cobrar e Imprimir Ticket
+                    </button>
+                    <button onclick="finalizeSale(false)" class="px-4 py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-sm" title="Cobrar sin mostrar vista de impresión">
+                        Solo Cobrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. MODAL BÚSQUEDA AVANZADA (F2) -->
+    <div id="modal-search" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 flex flex-col max-h-[85vh]">
+            <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold flex items-center gap-2"><i class="fa-solid fa-magnifying-glass text-amber-400"></i> Buscador de Productos FriCarne (F2)</h3>
+                <button onclick="closeModal('modal-search')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-4 border-b border-slate-200">
+                <input type="text" id="modal-search-input" oninput="renderModalSearchList()" placeholder="Escribe nombre del corte, departamento o código..." class="w-full px-4 py-2.5 bg-slate-50 border-2 border-slate-300 focus:border-fricarne-700 rounded-xl text-sm outline-none">
+            </div>
+            <div class="overflow-y-auto flex-1 divide-y divide-slate-100" id="modal-search-results">
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. MODAL PRODUCTO COMÚN (F10) -->
+    <div id="modal-common" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold"><i class="fa-solid fa-tag text-amber-400 mr-2"></i>Producto Común / Corte Especial (F10)</h3>
+                <button onclick="closeModal('modal-common')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="addCommonProduct(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Descripción</label>
+                    <input type="text" id="common-desc" required placeholder="Ej. Corte Especial / Hielo / Bolsa" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad / Peso</label>
+                        <input type="number" step="0.01" min="0.01" id="common-qty" value="1" required class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Precio Unitario (C$)</label>
+                        <input type="number" step="0.01" min="0.50" id="common-price" required placeholder="0.00" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-common')" class="px-4 py-2 bg-slate-100 rounded-xl text-sm font-bold text-slate-700">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-fricarne-700 hover:bg-fricarne-800 text-white rounded-xl text-sm font-bold">Agregar al Ticket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. MODAL ENTRADA / SALIDA DE EFECTIVO -->
+    <div id="modal-movement" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div id="movement-modal-header" class="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 id="movement-modal-title" class="font-bold">Registrar Entrada de Efectivo</h3>
+                <button onclick="closeModal('modal-movement')" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="saveCashMovement(event)" class="p-5 space-y-4">
+                <input type="hidden" id="movement-type" value="entrada">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Monto (C$)</label>
+                    <input type="number" step="0.01" min="1" id="movement-amount" required placeholder="0.00" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-lg font-mono font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Concepto / Motivo</label>
+                    <input type="text" id="movement-reason" required placeholder="Ej. Pago proveedor hielo / Cambio sencillo" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-movement')" class="px-4 py-2 bg-slate-100 rounded-xl text-sm font-bold text-slate-700">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-bold">Guardar Movimiento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. MODAL ALTA / EDICIÓN DE PRODUCTO -->
+    <div id="modal-product-form" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div class="bg-fricarne-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 id="prod-form-title" class="font-bold">Nuevo Producto FriCarne</h3>
+                <button onclick="closeModal('modal-product-form')" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="saveProductForm(event)" class="p-5 space-y-3.5">
+                <input type="hidden" id="prod-edit-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Código de Barras / PLU</label>
+                        <input type="text" id="prod-code" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Departamento</label>
+                        <select id="prod-dept" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm">
+                            <option value="Res">Carnes de Res</option>
+                            <option value="Cerdo">Carnes de Cerdo</option>
+                            <option value="Pollo">Pollo y Aves</option>
+                            <option value="Embutidos">Embutidos</option>
+                            <option value="Lácteos">Lácteos</option>
+                            <option value="Abarrotes">Abarrotes / Condimentos</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Nombre del Producto</label>
+                    <input type="text" id="prod-name" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Se vende por:</label>
+                        <select id="prod-unit-type" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm">
+                            <option value="granel">A Granel / Peso (Libra)</option>
+                            <option value="unidad">Por Unidad / Paquete</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Precio Costo (C$)</label>
+                        <input type="number" step="0.01" id="prod-cost" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Precio Venta (C$)</label>
+                        <input type="number" step="0.01" id="prod-price" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Mayoreo (C$)</label>
+                        <input type="number" step="0.01" id="prod-wholesale" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">A partir de (Cant.)</label>
+                        <input type="number" step="1" min="2" id="prod-wholesale-min" value="5" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Existencia Actual</label>
+                        <input type="number" step="0.01" id="prod-stock" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Stock Mínimo (Alerta)</label>
+                        <input type="number" step="0.01" id="prod-min-stock" value="10" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeModal('modal-product-form')" class="px-4 py-2 bg-slate-100 rounded-xl text-sm font-bold text-slate-700">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 bg-fricarne-700 hover:bg-fricarne-800 text-white rounded-xl text-sm font-bold">Guardar Producto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 7. MODAL CLIENTE / ABONO DE CRÉDITO -->
+    <div id="modal-client-form" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="bg-fricarne-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold">Registrar Cliente de Crédito</h3>
+                <button onclick="closeModal('modal-client-form')" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="saveNewClient(event)" class="p-5 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Completo / Negocio</label>
+                    <input type="text" id="client-name" required placeholder="Ej. Comedor Doña Mary" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Teléfono</label>
+                    <input type="text" id="client-phone" required placeholder="Ej. 8888-0000" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Límite de Crédito (C$)</label>
+                    <input type="number" step="100" min="100" id="client-limit" value="3000" required class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-client-form')" class="px-4 py-2 bg-slate-100 rounded-xl text-sm font-bold text-slate-700">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-fricarne-700 text-white rounded-xl text-sm font-bold">Guardar Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-client-abono" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold"><i class="fa-solid fa-hand-holding-dollar mr-2"></i>Registrar Abono a Cuenta</h3>
+                <button onclick="closeModal('modal-client-abono')" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="processClientAbono(event)" class="p-5 space-y-4">
+                <input type="hidden" id="abono-client-id">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <p id="abono-client-name" class="font-bold text-slate-800"></p>
+                    <p class="text-xs text-slate-500 mt-0.5">Saldo Pendiente Actual: <strong id="abono-current-balance" class="text-red-600 font-mono text-sm">C$ 0.00</strong></p>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Monto del Abono (C$)</label>
+                    <input type="number" step="0.01" min="1" id="abono-amount" required class="w-full px-3.5 py-2.5 border-2 border-emerald-500 rounded-xl text-xl font-mono font-bold">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-client-abono')" class="px-4 py-2 bg-slate-100 rounded-xl text-sm font-bold text-slate-700">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold">Aplicar Abono</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 8. MODAL VISTA PREVIA TICKET TÉRMICO 80MM -->
+    <div id="modal-receipt" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between no-print">
+                <span class="font-bold text-sm"><i class="fa-solid fa-receipt mr-1.5 text-emerald-400"></i>Ticket Térmico (80mm)</span>
+                <button onclick="closeModal('modal-receipt')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <!-- Área Imprimible -->
+            <div class="overflow-y-auto p-4 bg-slate-200 flex justify-center">
+                <div id="print-ticket-area" class="bg-white w-[300px] p-4 shadow-md text-slate-900 font-mono text-[11px] leading-snug">
+                    <!-- Contenido dinámico del ticket -->
+                </div>
+            </div>
+
+            <div class="p-3 bg-white border-t border-slate-200 flex gap-2 no-print">
+                <button onclick="closeModal('modal-receipt')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs">Cerrar</button>
+                <button onclick="printTicket()" class="flex-1 py-2.5 bg-fricarne-700 hover:bg-fricarne-800 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-print"></i> Imprimir Ticket
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="fondo-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-5 w-full max-w-xs shadow-xl">
+            <h3 class="font-bold text-slate-800 mb-1">Fondo inicial de caja</h3>
+            <p class="text-xs text-slate-500 mb-3">Efectivo con el que abre la caja en este turno.</p>
+            <input id="fondo-input" type="number" inputmode="decimal" min="0" step="0.01" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-lg">
+            <div class="flex gap-2 mt-4">
+                <button onclick="closeFondoModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-semibold text-slate-700">Cancelar</button>
+                <button onclick="saveFondo()" class="flex-1 py-2.5 rounded-xl bg-fricarne-600 text-white font-bold">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="login-overlay" class="hidden fixed inset-0 z-[60] bg-ink flex items-center justify-center p-5">
+        <form onsubmit="doLogin(event)" class="w-full max-w-xs flex flex-col gap-3">
+            <img src="data:image/png;base64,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" alt="FriCarne" class="w-64 mx-auto mb-2">
+            <input id="login-email" type="email" required autocomplete="username" placeholder="Correo del cajero" class="px-3.5 py-3 rounded-xl bg-white text-slate-900 text-base">
+            <input id="login-pass" type="password" required autocomplete="current-password" placeholder="Contraseña" class="px-3.5 py-3 rounded-xl bg-white text-slate-900 text-base">
+            <p id="login-error" class="hidden text-sm font-semibold text-ice"></p>
+            <button type="submit" class="py-3 rounded-xl bg-fricarne-600 hover:bg-fricarne-700 text-white font-bold">Entrar</button>
+        </form>
+    </div>
+
+    <div id="thermal-root" aria-hidden="true"></div>
+
+    <!-- TOAST NOTIFICACIONES (Sin usar alert) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- LÓGICA JAVASCRIPT DEL SISTEMA FRICARNE POS -->
+    <!-- ========================================== -->
+    <script>
+        // ==========================================
+        // 1. DATOS INICIALES (CATÁLOGO FRICARNE)
+        // ==========================================
+        const DEFAULT_PRODUCTS = [
+            { id: 'p1', code: '101', name: 'Lomo de Res Seleccionado', dept: 'Res', unitType: 'granel', cost: 115, price: 148, wholesale: 138, wholesaleMin: 5, stock: 45.5, minStock: 10, quick: true },
+            { id: 'p2', code: '102', name: 'Posta de Pierna de Res', dept: 'Res', unitType: 'granel', cost: 105, price: 135, wholesale: 126, wholesaleMin: 5, stock: 60.0, minStock: 15, quick: true },
+            { id: 'p3', code: '103', name: 'Carne Molida Especial Res', dept: 'Res', unitType: 'granel', cost: 88, price: 115, wholesale: 105, wholesaleMin: 5, stock: 32.0, minStock: 10, quick: true },
+            { id: 'p4', code: '201', name: 'Costilla de Cerdo Carnuda', dept: 'Cerdo', unitType: 'granel', cost: 82, price: 108, wholesale: 98, wholesaleMin: 5, stock: 38.0, minStock: 10, quick: true },
+            { id: 'p5', code: '202', name: 'Lomo de Cerdo Sin Hueso', dept: 'Cerdo', unitType: 'granel', cost: 85, price: 112, wholesale: 102, wholesaleMin: 5, stock: 25.0, minStock: 8, quick: false },
+            { id: 'p6', code: '301', name: 'Pechuga de Pollo Fresca', dept: 'Pollo', unitType: 'granel', cost: 58, price: 76, wholesale: 70, wholesaleMin: 6, stock: 54.0, minStock: 12, quick: true },
+            { id: 'p7', code: '302', name: 'Muslo y Pierna de Pollo', dept: 'Pollo', unitType: 'granel', cost: 42, price: 56, wholesale: 50, wholesaleMin: 10, stock: 75.0, minStock: 15, quick: false },
+            { id: 'p8', code: '401', name: 'Chorizo Criollo FriCarne (Paq)', dept: 'Embutidos', unitType: 'unidad', cost: 48, price: 65, wholesale: 58, wholesaleMin: 5, stock: 40, minStock: 10, quick: true },
+            { id: 'p9', code: '402', name: 'Salchicha Parrillera 500g', dept: 'Embutidos', unitType: 'unidad', cost: 55, price: 75, wholesale: 68, wholesaleMin: 4, stock: 18, minStock: 6, quick: false },
+            { id: 'p10', code: '501', name: 'Queso Seco Ahuma. Artesanal', dept: 'Lácteos', unitType: 'granel', cost: 72, price: 95, wholesale: 88, wholesaleMin: 5, stock: 22.5, minStock: 8, quick: true },
+            { id: 'p11', code: '502', name: 'Crema Pura de Leche (Bolsa)', dept: 'Lácteos', unitType: 'unidad', cost: 28, price: 38, wholesale: 34, wholesaleMin: 6, stock: 30, minStock: 8, quick: false },
+            { id: 'p12', code: '601', name: 'Salsa Inglesa / Marinador 350ml', dept: 'Abarrotes', unitType: 'unidad', cost: 32, price: 45, wholesale: 40, wholesaleMin: 4, stock: 6, minStock: 8, quick: true } // Bajo stock intencional para demo
+        ];
+
+        const DEFAULT_CLIENTS = [
+            { id: 'c1', name: 'Comedor El Buen Sazón', phone: '8842-1920', limit: 8000, balance: 2450.00, history: [{ date: 'Hoy 09:15', type: 'Cargo', amount: 2450.00 }] },
+            { id: 'c2', name: 'Fritanga La Esquinita', phone: '8711-5432', limit: 5000, balance: 1120.00, history: [{ date: 'Ayer 16:40', type: 'Cargo', amount: 1120.00 }] },
+            { id: 'c3', name: 'Don Roberto Morales', phone: '8490-3311', limit: 3000, balance: 0.00, history: [] }
+        ];
+
+        // ==========================================
+        // 2. ESTADO GLOBAL DE LA APLICACIÓN
+        // ==========================================
+        let state = {
+            products: [],
+            clients: [],
+            tickets: [
+                { id: 1, name: 'Ticket 1', items: [] }
+            ],
+            activeTicketId: 1,
+            sales: [],
+            movements: [],
+            initialCash: 1000.00,
+            folioCounter: 1001,
+            pendingScaleProduct: null,
+            selectedPaymentMethod: 'efectivo'
+        };
+
+        // Cargar desde localStorage o inicializar demo
+        function loadState() {
+            let saved = null;
+            try { saved = localStorage.getItem('fricarne_pos_v1'); } catch (e) { console.warn('Sin acceso a localStorage', e); }
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    state = { ...state, ...parsed };
+                } catch (e) {
+                    console.error('Error cargando estado:', e);
+                    initDefaultState();
+                }
+            } else {
+                initDefaultState();
+            }
+        }
+
+        function initDefaultState() {
+            state.products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+            state.clients = JSON.parse(JSON.stringify(DEFAULT_CLIENTS));
+            state.tickets = [{ id: 1, name: 'Ticket 1', items: [] }];
+            state.activeTicketId = 1;
+            state.sales = [];
+            state.movements = [
+                { id: 'm1', time: '07:30 AM', type: 'entrada', reason: 'Fondo de apertura de caja', amount: 1000.00 }
+            ];
+            state.folioCounter = 1001;
+            saveState();
+        }
+
+        function saveState() {
+            try { localStorage.setItem('fricarne_pos_v1', JSON.stringify(state)); }
+            catch (e) { showToast('No se pudo guardar en el dispositivo (almacenamiento lleno o bloqueado)', 'error'); }
+            schedulePush();
+        }
+
+        function confirmResetDemo() {
+            if (CLOUD) { showToast('Restaurar demo está desactivado con la base de datos en la nube', 'warning'); return; }
+            initDefaultState();
+            renderAll();
+            showToast('Datos de demostración de FriCarne restaurados', 'info');
+        }
+
+        // ==========================================
+        // 3. UTILIDADES Y FORMATO
+        // ==========================================
+        function formatMoney(num) {
+            return 'C$ ' + Number(num || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-800 text-white border-emerald-600',
+                error: 'bg-red-800 text-white border-red-600',
+                info: 'bg-slate-800 text-white border-slate-600',
+                warning: 'bg-amber-600 text-white border-amber-400'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info',
+                warning: 'fa-triangle-exclamation'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-semibold transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type]}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('live-clock').textContent = now.toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        // ==========================================
+        // 4. NAVEGACIÓN ENTRE MÓDULOS
+        // ==========================================
+        function switchTab(tabName) {
+            if (ROLE !== 'admin' && tabName !== 'ventas') return;
+            ['ventas', 'productos', 'clientes', 'corte', 'historial'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-${t}`);
+                btn.classList.remove('bg-white', 'text-fricarne-900', 'shadow-sm');
+                btn.classList.add('text-fricarne-100', 'hover:bg-white/10');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.add('bg-white', 'text-fricarne-900', 'shadow-sm');
+            activeBtn.classList.remove('text-fricarne-100', 'hover:bg-white/10');
+
+            if (tabName === 'ventas') {
+                renderActiveTicket();
+                document.getElementById('barcode-input').focus();
+            } else if (tabName === 'productos') {
+                renderInventoryTable();
+            } else if (tabName === 'clientes') {
+                renderClientsGrid();
+            } else if (tabName === 'corte') {
+                renderCorteView();
+            } else if (tabName === 'historial') {
+                loadHistorial();
+            }
+        }
+
+        // ==========================================
+        // 5. LÓGICA DE TICKETS Y CARRITO DE VENTAS
+        // ==========================================
+        function getActiveTicket() {
+            let ticket = state.tickets.find(t => t.id === state.activeTicketId);
+            if (!ticket) {
+                ticket = state.tickets[0];
+                state.activeTicketId = ticket.id;
+            }
+            return ticket;
+        }
+
+        function createNewTicket() {
+            const nextNum = state.tickets.length > 0 ? Math.max(...state.tickets.map(t => t.id)) + 1 : 1;
+            state.tickets.push({ id: nextNum, name: `Ticket ${nextNum}`, items: [] });
+            state.activeTicketId = nextNum;
+            saveState();
+            renderTicketTabs();
+            renderActiveTicket();
+            document.getElementById('barcode-input').focus();
+        }
+
+        function selectTicket(id) {
+            state.activeTicketId = id;
+            saveState();
+            renderTicketTabs();
+            renderActiveTicket();
+        }
+
+        function closeTicketTab(id, event) {
+            event.stopPropagation();
+            if (state.tickets.length === 1) {
+                state.tickets[0].items = [];
+            } else {
+                state.tickets = state.tickets.filter(t => t.id !== id);
+                if (state.activeTicketId === id) {
+                    state.activeTicketId = state.tickets[0].id;
+                }
+            }
+            saveState();
+            renderTicketTabs();
+            renderActiveTicket();
+        }
+
+        function renderTicketTabs() {
+            const container = document.getElementById('ticket-tabs-container');
+            container.innerHTML = state.tickets.map(t => {
+                const isActive = t.id === state.activeTicketId;
+                const count = t.items.length;
+                return `
+                    <div onclick="selectTicket(${t.id})" class="cursor-pointer select-none px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition border ${isActive ? 'bg-fricarne-700 text-white border-fricarne-800 shadow-xs' : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'}">
+                        <span>${t.name}</span>
+                        ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white text-fricarne-800' : 'bg-slate-300 text-slate-800'}">${count}</span>` : ''}
+                        ${state.tickets.length > 1 ? `<button onclick="closeTicketTab(${t.id}, event)" class="hover:text-amber-300 ml-0.5"><i class="fa-solid fa-xmark"></i></button>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Búsqueda y agregado desde Input Principal
+        const barcodeInput = document.getElementById('barcode-input');
+        const searchDropdown = document.getElementById('search-dropdown');
+
+        barcodeInput.addEventListener('input', () => {
+            const query = barcodeInput.value.trim().toLowerCase();
+            if (!query) {
+                searchDropdown.classList.add('hidden');
+                return;
+            }
+            const matches = state.products.filter(p => 
+                p.code.toLowerCase().includes(query) || 
+                p.name.toLowerCase().includes(query) ||
+                p.dept.toLowerCase().includes(query)
+            ).slice(0, 8);
+
+            if (matches.length === 0) {
+                searchDropdown.classList.add('hidden');
+                return;
+            }
+
+            searchDropdown.innerHTML = matches.map(p => `
+                <div onclick="selectProductToAdd('${p.id}')" class="px-4 py-2.5 hover:bg-fricarne-50 cursor-pointer flex items-center justify-between transition">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold">${p.code}</span>
+                            <span class="font-bold text-sm text-slate-800">${p.name}</span>
+                            ${p.unitType === 'granel' ? '<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">BÁSCULA</span>' : ''}
+                        </div>
+                        <span class="text-[11px] text-slate-500">Depto: ${p.dept} • Existencia: ${p.stock} ${p.unitType === 'granel' ? 'lb' : 'uds'}</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="font-mono font-extrabold text-fricarne-700 text-sm">${formatMoney(p.price)}</span>
+                        <span class="block text-[10px] text-slate-400">Mayoreo: ${formatMoney(p.wholesale)}</span>
+                    </div>
+                </div>
+            `).join('');
+            searchDropdown.classList.remove('hidden');
+        });
+
+        barcodeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addProductFromInput();
+            } else if (e.key === 'Escape') {
+                searchDropdown.classList.add('hidden');
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!barcodeInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+                searchDropdown.classList.add('hidden');
+            }
+        });
+
+        function addProductFromInput() {
+            const query = barcodeInput.value.trim().toLowerCase();
+            if (!query) return;
+
+            // Buscar coincidencia exacta por código primero
+            let product = state.products.find(p => p.code.toLowerCase() === query);
+            if (!product) {
+                const matches = state.products.filter(p => p.name.toLowerCase().includes(query));
+                if (matches.length >= 1) product = matches[0];
+            }
+
+            if (product) {
+                barcodeInput.value = '';
+                searchDropdown.classList.add('hidden');
+                selectProductToAdd(product.id);
+            } else {
+                showToast(`Producto "${query}" no encontrado`, 'error');
+            }
+        }
+
+        function selectProductToAdd(productId) {
+            const product = state.products.find(p => p.id === productId);
+            if (!product) return;
+
+            searchDropdown.classList.add('hidden');
+            barcodeInput.value = '';
+
+            if (product.unitType === 'granel') {
+                // Abrir modal de báscula
+                state.pendingScaleProduct = product;
+                document.getElementById('scale-product-name').textContent = product.name;
+                document.getElementById('scale-unit-price').textContent = `${formatMoney(product.price)} / lb`;
+                document.getElementById('scale-weight-input').value = '1.00';
+                updateScaleCalc();
+                document.getElementById('modal-scale').classList.remove('hidden');
+                setTimeout(() => {
+                    const inp = document.getElementById('scale-weight-input');
+                    inp.focus();
+                    inp.select();
+                }, 50);
+            } else {
+                addItemToTicket(product, 1);
+            }
+        }
+
+        // Funciones Modal Báscula
+        function setScaleWeight(w) {
+            document.getElementById('scale-weight-input').value = w.toFixed(2);
+            updateScaleCalc();
+        }
+
+        function updateScaleCalc() {
+            if (!state.pendingScaleProduct) return;
+            const weight = parseFloat(document.getElementById('scale-weight-input').value) || 0;
+            const unitPrice = weight >= state.pendingScaleProduct.wholesaleMin ? state.pendingScaleProduct.wholesale : state.pendingScaleProduct.price;
+            document.getElementById('scale-total-display').textContent = formatMoney(weight * unitPrice);
+        }
+
+        document.getElementById('scale-weight-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                confirmScaleWeight();
+            }
+        });
+
+        function confirmScaleWeight() {
+            const weight = parseFloat(document.getElementById('scale-weight-input').value);
+            if (!weight || weight <= 0) {
+                showToast('Ingresa un peso válido mayor a 0', 'warning');
+                return;
+            }
+            addItemToTicket(state.pendingScaleProduct, weight);
+            closeModal('modal-scale');
+            state.pendingScaleProduct = null;
+            barcodeInput.focus();
+        }
+
+        function addItemToTicket(product, qty) {
+            const ticket = getActiveTicket();
+            const existing = ticket.items.find(i => i.productId === product.id);
+            
+            if (existing) {
+                existing.qty = Number((existing.qty + qty).toFixed(3));
+            } else {
+                ticket.items.push({
+                    productId: product.id,
+                    code: product.code,
+                    name: product.name,
+                    unitType: product.unitType,
+                    cost: product.cost,
+                    regularPrice: product.price,
+                    wholesalePrice: product.wholesale,
+                    wholesaleMin: product.wholesaleMin,
+                    qty: Number(qty.toFixed(3))
+                });
+            }
+
+            saveState();
+            renderTicketTabs();
+            renderActiveTicket();
+            showToast(`Agregado: ${product.name} (${qty} ${product.unitType === 'granel' ? 'lb' : 'ud'})`);
+        }
+
+        function updateItemQty(index, delta) {
+            const ticket = getActiveTicket();
+            const item = ticket.items[index];
+            if (!item) return;
+
+            const step = item.unitType === 'granel' ? 0.5 : 1;
+            const newQty = Number((item.qty + (delta * step)).toFixed(3));
+            if (newQty <= 0) {
+                removeTicketItem(index);
+            } else {
+                item.qty = newQty;
+                saveState();
+                renderActiveTicket();
+            }
+        }
+
+        function setDirectItemQty(index, val) {
+            const ticket = getActiveTicket();
+            const item = ticket.items[index];
+            const parsed = parseFloat(val);
+            if (!item) return;
+            if (isNaN(parsed) || parsed <= 0) {
+                renderActiveTicket();
+                return;
+            }
+            item.qty = Number(parsed.toFixed(3));
+            saveState();
+            renderActiveTicket();
+        }
+
+        function removeTicketItem(index) {
+            const ticket = getActiveTicket();
+            ticket.items.splice(index, 1);
+            saveState();
+            renderTicketTabs();
+            renderActiveTicket();
+        }
+
+        function clearCurrentTicket() {
+            const ticket = getActiveTicket();
+            if (ticket.items.length === 0) return;
+            ticket.items = [];
+            saveState();
+            renderTicketTabs();
+            renderActiveTicket();
+            showToast('Ticket vaciado', 'info');
+        }
+
+        function calculateTicketTotals(ticket) {
+            let subtotalRegular = 0;
+            let totalFinal = 0;
+            let hasWholesale = false;
+
+            ticket.items.forEach(item => {
+                const isWholesale = item.qty >= item.wholesaleMin && item.wholesalePrice < item.regularPrice;
+                if (isWholesale) hasWholesale = true;
+                const appliedPrice = isWholesale ? item.wholesalePrice : item.regularPrice;
+                subtotalRegular += item.qty * item.regularPrice;
+                totalFinal += item.qty * appliedPrice;
+            });
+
+            return {
+                subtotalRegular,
+                discount: Math.max(0, subtotalRegular - totalFinal),
+                totalFinal,
+                hasWholesale
+            };
+        }
+
+        function renderActiveTicket() {
+            const ticket = getActiveTicket();
+            const tbody = document.getElementById('ticket-items-body');
+            const emptyState = document.getElementById('empty-ticket-state');
+
+            if (ticket.items.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                tbody.innerHTML = ticket.items.map((item, idx) => {
+                    const prod = state.products.find(p => p.id === item.productId);
+                    const stock = prod ? prod.stock : '-';
+                    const isWholesale = item.qty >= item.wholesaleMin && item.wholesalePrice < item.regularPrice;
+                    const appliedPrice = isWholesale ? item.wholesalePrice : item.regularPrice;
+                    const lineTotal = item.qty * appliedPrice;
+
+                    return `
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="py-2.5 px-3 font-mono text-xs text-slate-500">${item.code}</td>
+                            <td class="py-2.5 px-3">
+                                <div class="font-bold text-slate-800">${item.name}</div>
+                                ${isWholesale ? `<span class="inline-block text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">Mayoreo aplicado</span>` : ''}
+                            </td>
+                            <td class="py-2.5 px-3 text-right font-mono text-xs">
+                                <span class="font-bold text-slate-800">${formatMoney(appliedPrice)}</span>
+                                ${isWholesale ? `<span class="block text-[10px] line-through text-slate-400">${formatMoney(item.regularPrice)}</span>` : ''}
+                            </td>
+                            <td class="py-2.5 px-3">
+                                <div class="flex items-center justify-center gap-1">
+                                    <button onclick="updateItemQty(${idx}, -1)" class="w-6 h-6 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center">-</button>
+                                    <input type="number" step="0.01" value="${item.qty}" onchange="setDirectItemQty(${idx}, this.value)"
+                                        class="w-16 text-center font-mono text-xs font-bold border border-slate-300 rounded py-1 bg-white">
+                                    <button onclick="updateItemQty(${idx}, 1)" class="w-6 h-6 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center">+</button>
+                                    <span class="text-[10px] text-slate-400 w-5">${item.unitType === 'granel' ? 'lb' : 'ud'}</span>
+                                </div>
+                            </td>
+                            <td class="py-2.5 px-3 text-right font-mono font-extrabold text-slate-900">${formatMoney(lineTotal)}</td>
+                            <td class="py-2.5 px-3 text-center font-mono text-xs ${typeof stock === 'number' && stock <= 5 ? 'text-red-600 font-bold' : 'text-slate-500'}">${stock}</td>
+                            <td class="py-2.5 px-2 text-center">
+                                <button onclick="removeTicketItem(${idx})" class="text-slate-400 hover:text-red-600 p-1 transition" title="Quitar artículo">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            const totals = calculateTicketTotals(ticket);
+            document.getElementById('ticket-item-count').textContent = ticket.items.length;
+            document.getElementById('summary-subtotal').textContent = formatMoney(totals.subtotalRegular);
+            document.getElementById('summary-discount').textContent = `- ${formatMoney(totals.discount)}`;
+            document.getElementById('summary-total').textContent = formatMoney(totals.totalFinal);
+            
+            const wholesaleBadge = document.getElementById('wholesale-badge');
+            if (totals.hasWholesale) wholesaleBadge.classList.remove('hidden');
+            else wholesaleBadge.classList.add('hidden');
+        }
+
+        function renderQuickProductsGrid() {
+            const grid = document.getElementById('quick-products-grid');
+            const quickList = state.products.filter(p => p.quick).slice(0, 8);
+            grid.innerHTML = quickList.map(p => `
+                <button onclick="selectProductToAdd('${p.id}')" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-fricarne-600 hover:bg-fricarne-50/50 transition flex flex-col justify-between group">
+                    <span class="text-xs font-bold text-slate-800 group-hover:text-fricarne-800 line-clamp-1">${p.name}</span>
+                    <div class="flex items-center justify-between mt-1">
+                        <span class="font-mono text-xs font-extrabold text-fricarne-700">${formatMoney(p.price)}</span>
+                        <span class="text-[10px] text-slate-400 uppercase">${p.unitType === 'granel' ? 'lb' : 'ud'}</span>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        // ==========================================
+        // 6. PROCESO DE COBRO (F12) Y TICKET TÉRMICO
+        // ==========================================
+        function openCheckoutModal() {
+            const ticket = getActiveTicket();
+            if (ticket.items.length === 0) {
+                showToast('Agrega al menos un producto antes de cobrar', 'warning');
+                return;
+            }
+
+            const totals = calculateTicketTotals(ticket);
+            document.getElementById('checkout-total-amount').textContent = formatMoney(totals.totalFinal);
+            document.getElementById('checkout-cash-received').value = totals.totalFinal.toFixed(2);
+            
+            // Llenar selector de clientes para crédito
+            const clientSelect = document.getElementById('checkout-client-select');
+            clientSelect.innerHTML = state.clients.map(c => {
+                const avail = c.limit - c.balance;
+                return `<option value="${c.id}">${c.name} (Disp: ${formatMoney(avail)})</option>`;
+            }).join('');
+
+            selectPaymentMethod('efectivo');
+            calculateChange();
+            document.getElementById('modal-checkout').classList.remove('hidden');
+            setTimeout(() => {
+                const inp = document.getElementById('checkout-cash-received');
+                inp.focus();
+                inp.select();
+            }, 50);
+        }
+
+        function selectPaymentMethod(method) {
+            state.selectedPaymentMethod = method;
+            document.querySelectorAll('.pay-method-btn').forEach(btn => {
+                btn.classList.remove('border-emerald-600', 'bg-emerald-50', 'text-emerald-900');
+                btn.classList.add('border-slate-200', 'text-slate-600');
+            });
+            const activeBtn = document.getElementById(`pay-method-${method}`);
+            activeBtn.classList.add('border-emerald-600', 'bg-emerald-50', 'text-emerald-900');
+            activeBtn.classList.remove('border-slate-200', 'text-slate-600');
+
+            document.getElementById('checkout-cash-panel').classList.toggle('hidden', method !== 'efectivo');
+            document.getElementById('checkout-credit-panel').classList.toggle('hidden', method !== 'credito');
+            document.getElementById('checkout-digital-panel').classList.toggle('hidden', method !== 'tarjeta' && method !== 'transferencia');
+        }
+
+        function setCashReceived(val) {
+            const totals = calculateTicketTotals(getActiveTicket());
+            const input = document.getElementById('checkout-cash-received');
+            if (val === 'exact') {
+                input.value = totals.totalFinal.toFixed(2);
+            } else {
+                input.value = Number(val).toFixed(2);
+            }
+            calculateChange();
+        }
+
+        function calculateChange() {
+            const totals = calculateTicketTotals(getActiveTicket());
+            const received = parseFloat(document.getElementById('checkout-cash-received').value) || 0;
+            const change = Math.max(0, received - totals.totalFinal);
+            document.getElementById('checkout-change-amount').textContent = formatMoney(change);
+        }
+
+        function finalizeSale(showReceipt) {
+            const ticket = getActiveTicket();
+            const totals = calculateTicketTotals(ticket);
+            const method = state.selectedPaymentMethod;
+            let cashReceived = totals.totalFinal;
+            let change = 0;
+            let clientName = 'Público General';
+
+            if (method === 'efectivo') {
+                cashReceived = parseFloat(document.getElementById('checkout-cash-received').value) || 0;
+                if (cashReceived < totals.totalFinal - 0.01) {
+                    showToast('El efectivo recibido es menor al total a pagar', 'error');
+                    return;
+                }
+                change = Math.max(0, cashReceived - totals.totalFinal);
+            } else if (method === 'credito') {
+                const clientId = document.getElementById('checkout-client-select').value;
+                const client = state.clients.find(c => c.id === clientId);
+                if (!client) {
+                    showToast('Selecciona un cliente válido para crédito', 'error');
+                    return;
+                }
+                if (client.balance + totals.totalFinal > client.limit) {
+                    showToast(`Límite de crédito excedido para ${client.name}`, 'error');
+                    return;
+                }
+                client.balance = Number((client.balance + totals.totalFinal).toFixed(2));
+                client.history.unshift({
+                    date: new Date().toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' }),
+                    type: `Ticket #${state.folioCounter}`,
+                    amount: totals.totalFinal
+                });
+                clientName = client.name;
+            }
+
+            // Descontar inventario y calcular ganancia
+            let totalCost = 0;
+            const soldItems = ticket.items.map(item => {
+                const prod = state.products.find(p => p.id === item.productId);
+                if (prod) {
+                    prod.stock = Math.max(0, Number((prod.stock - item.qty).toFixed(3)));
+                }
+                const isWholesale = item.qty >= item.wholesaleMin && item.wholesalePrice < item.regularPrice;
+                const appliedPrice = isWholesale ? item.wholesalePrice : item.regularPrice;
+                totalCost += item.qty * (item.cost || 0);
+                return {
+                    ...item,
+                    appliedPrice,
+                    subtotal: item.qty * appliedPrice
+                };
+            });
+
+            const saleRecord = {
+                folio: state.folioCounter++,
+                ts: new Date().toISOString(),
+                date: new Date().toLocaleDateString('es-NI'),
+                time: new Date().toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' }),
+                method,
+                clientName,
+                items: soldItems,
+                subtotal: totals.subtotalRegular,
+                discount: totals.discount,
+                total: totals.totalFinal,
+                profit: Math.max(0, totals.totalFinal - totalCost),
+                cashReceived,
+                change
+            };
+
+            state.sales.unshift(saleRecord);
+
+            // Limpiar o cerrar ticket actual
+            if (state.tickets.length > 1) {
+                state.tickets = state.tickets.filter(t => t.id !== ticket.id);
+                state.activeTicketId = state.tickets[0].id;
+            } else {
+                ticket.items = [];
+            }
+
+            saveState();
+            closeModal('modal-checkout');
+            renderAll();
+            showToast(`¡Venta #${saleRecord.folio} cobrada con éxito!`, 'success');
+
+            if (showReceipt) {
+                openReceiptModal(saleRecord);
+            }
+        }
+
+        const TICKET_LOGO = 'data:image/png;base64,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';
+
+        // Copia el ticket a un contenedor aparte y lo imprime (evita recortes dentro del modal)
+        function printTicket() {
+            document.getElementById('thermal-root').innerHTML = document.getElementById('print-ticket-area').innerHTML;
+            window.print();
+        }
+
+        function openReceiptModal(sale) {
+            const area = document.getElementById('print-ticket-area');
+            const methodLabels = {
+                efectivo: 'EFECTIVO',
+                tarjeta: 'TARJETA POS',
+                transferencia: 'TRANSFERENCIA',
+                credito: 'CRÉDITO / FIADO'
+            };
+
+            area.innerHTML = `
+                <div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
+                    <img src="${TICKET_LOGO}" alt="FriCarne" class="mx-auto mb-1" style="width:70%">
+                    <p class="text-[10px]">Carnes Selectas, Embutidos & Lácteos</p>
+                    <p class="text-[10px]">Sucursal Central • Tel: 2563-4400</p>
+                    <p class="text-[10px] mt-1">Folio: <strong>#${sale.folio}</strong> | ${sale.date} ${sale.time}</p>
+                    <p class="text-[10px]">Cliente: ${sale.clientName}</p>
+                </div>
+                <div class="border-b border-dashed border-slate-400 pb-2 mb-2">
+                    <div class="flex justify-between font-bold text-[10px] border-b border-slate-300 pb-1 mb-1">
+                        <span>CANT / DESC</span>
+                        <span>IMPORTE</span>
+                    </div>
+                    ${sale.items.map(i => `
+                        <div class="mb-1">
+                            <div class="font-bold">${i.name}</div>
+                            <div class="flex justify-between text-[10px]">
+                                <span>${i.qty} ${i.unitType === 'granel' ? 'lb' : 'ud'} x ${formatMoney(i.appliedPrice)}</span>
+                                <span>${formatMoney(i.subtotal)}</span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="space-y-0.5 text-right border-b border-dashed border-slate-400 pb-2 mb-2">
+                    ${sale.discount > 0 ? `<div class="text-[10px]">Ahorro Mayoreo: -${formatMoney(sale.discount)}</div>` : ''}
+                    <div class="text-sm font-extrabold">TOTAL: ${formatMoney(sale.total)}</div>
+                    <div class="text-[10px]">Forma Pago: ${methodLabels[sale.method] || sale.method}</div>
+                    ${sale.method === 'efectivo' ? `
+                        <div class="text-[10px]">Recibido: ${formatMoney(sale.cashReceived)}</div>
+                        <div class="text-[10px]">Cambio: ${formatMoney(sale.change)}</div>
+                    ` : ''}
+                </div>
+                <div class="text-center text-[10px] pt-1">
+                    <p class="font-bold">¡GRACIAS POR SU COMPRA!</p>
+                    <p>Conserve su ticket para cualquier aclaración.</p>
+                </div>
+            `;
+            document.getElementById('modal-receipt').classList.remove('hidden');
+        }
+
+        function reprintLastTicket() {
+            if (state.sales.length === 0) {
+                showToast('Aún no hay ventas registradas en este turno', 'info');
+                return;
+            }
+            openReceiptModal(state.sales[0]);
+        }
+
+        // ==========================================
+        // 7. MODALES AUXILIARES (F2, F10, MOVIMIENTOS)
+        // ==========================================
+        function openSearchModal() {
+            document.getElementById('modal-search').classList.remove('hidden');
+            const inp = document.getElementById('modal-search-input');
+            inp.value = '';
+            renderModalSearchList();
+            setTimeout(() => inp.focus(), 50);
+        }
+
+        function renderModalSearchList() {
+            const q = document.getElementById('modal-search-input').value.trim().toLowerCase();
+            const list = state.products.filter(p => !q || p.name.toLowerCase().includes(q) || p.code.includes(q) || p.dept.toLowerCase().includes(q));
+            document.getElementById('modal-search-results').innerHTML = list.map(p => `
+                <div onclick="closeModal('modal-search'); selectProductToAdd('${p.id}')" class="px-5 py-3 hover:bg-fricarne-50 cursor-pointer flex items-center justify-between">
+                    <div>
+                        <span class="font-mono text-xs bg-slate-200 px-1.5 py-0.5 rounded font-bold mr-2">${p.code}</span>
+                        <span class="font-bold text-sm text-slate-800">${p.name}</span>
+                        <span class="block text-xs text-slate-500 mt-0.5">${p.dept} • Stock: ${p.stock} ${p.unitType === 'granel' ? 'lb' : 'uds'}</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="font-mono font-extrabold text-fricarne-700">${formatMoney(p.price)}</span>
+                        <span class="block text-[10px] text-emerald-700">Mayoreo: ${formatMoney(p.wholesale)}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openCommonProductModal() {
+            document.getElementById('modal-common').classList.remove('hidden');
+            setTimeout(() => document.getElementById('common-desc').focus(), 50);
+        }
+
+        function addCommonProduct(e) {
+            e.preventDefault();
+            const desc = document.getElementById('common-desc').value.trim();
+            const qty = parseFloat(document.getElementById('common-qty').value);
+            const price = parseFloat(document.getElementById('common-price').value);
+
+            const ticket = getActiveTicket();
+            ticket.items.push({
+                productId: 'common-' + Date.now(),
+                code: 'COMUN',
+                name: desc,
+                unitType: 'unidad',
+                cost: price * 0.7,
+                regularPrice: price,
+                wholesalePrice: price,
+                wholesaleMin: 999,
+                qty
+            });
+
+            saveState();
+            closeModal('modal-common');
+            e.target.reset();
+            renderTicketTabs();
+            renderActiveTicket();
+            showToast(`Agregado producto común: ${desc}`);
+        }
+
+        function openCashMovementModal(type) {
+            if (ROLE !== 'admin' && type !== 'salida') return;
+            document.getElementById('movement-type').value = type;
+            const header = document.getElementById('movement-modal-header');
+            const title = document.getElementById('movement-modal-title');
+            if (type === 'entrada') {
+                header.className = 'bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between';
+                title.innerHTML = '<i class="fa-solid fa-arrow-down-to-bracket mr-2"></i>Registrar Entrada de Efectivo';
+            } else {
+                header.className = 'bg-amber-600 text-white px-5 py-3.5 flex items-center justify-between';
+                title.innerHTML = '<i class="fa-solid fa-arrow-up-from-bracket mr-2"></i>Registrar Salida / Gasto de Caja';
+            }
+            document.getElementById('modal-movement').classList.remove('hidden');
+            setTimeout(() => document.getElementById('movement-amount').focus(), 50);
+        }
+
+        function saveCashMovement(e) {
+            e.preventDefault();
+            const type = document.getElementById('movement-type').value;
+            const amount = parseFloat(document.getElementById('movement-amount').value);
+            const reason = document.getElementById('movement-reason').value.trim();
+
+            state.movements.unshift({
+                id: 'm-' + Date.now(),
+                time: new Date().toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' }),
+                type,
+                reason,
+                amount
+            });
+
+            saveState();
+            closeModal('modal-movement');
+            e.target.reset();
+            renderCorteView();
+            showToast(`${type === 'entrada' ? 'Entrada' : 'Salida'} de ${formatMoney(amount)} registrada`);
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // ==========================================
+        // 8. MÓDULO INVENTARIO Y PRODUCTOS
+        // ==========================================
+        function renderInventoryTable() {
+            const q = (document.getElementById('inventory-search')?.value || '').trim().toLowerCase();
+            const filtered = state.products.filter(p => !q || p.name.toLowerCase().includes(q) || p.code.includes(q) || p.dept.toLowerCase().includes(q));
+
+            let totalCostVal = 0;
+            let totalRetailVal = 0;
+            let lowStockCount = 0;
+
+            state.products.forEach(p => {
+                totalCostVal += p.stock * p.cost;
+                totalRetailVal += p.stock * p.price;
+                if (p.stock <= p.minStock) lowStockCount++;
+            });
+
+            document.getElementById('inv-stat-total').textContent = state.products.length;
+            document.getElementById('inv-stat-cost').textContent = formatMoney(totalCostVal);
+            document.getElementById('inv-stat-retail').textContent = formatMoney(totalRetailVal);
+            document.getElementById('inv-stat-low').textContent = lowStockCount;
+
+            const badge = document.getElementById('badge-low-stock');
+            if (lowStockCount > 0) {
+                badge.textContent = lowStockCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            document.getElementById('inventory-table-body').innerHTML = filtered.map(p => {
+                const isLow = p.stock <= p.minStock;
+                return `
+                    <tr class="hover:bg-slate-50 ${isLow ? 'bg-amber-50/40' : ''}">
+                        <td class="py-3 px-4 font-mono text-xs font-bold text-slate-600">${p.code}</td>
+                        <td class="py-3 px-4 font-bold text-slate-800">${p.name}</td>
+                        <td class="py-3 px-4 text-xs"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">${p.dept}</span></td>
+                        <td class="py-3 px-4 text-xs">${p.unitType === 'granel' ? '<span class="text-amber-700 font-bold">Granel (lb)</span>' : 'Unidad'}</td>
+                        <td class="py-3 px-4 text-right font-mono text-xs text-slate-500">${formatMoney(p.cost)}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">${formatMoney(p.price)}</td>
+                        <td class="py-3 px-4 text-right font-mono text-xs text-emerald-700">${formatMoney(p.wholesale)} <span class="text-[10px] text-slate-400">(+${p.wholesaleMin})</span></td>
+                        <td class="py-3 px-4 text-center font-mono font-bold ${isLow ? 'text-red-600' : 'text-slate-700'}">
+                            ${p.stock} ${isLow ? '<i class="fa-solid fa-triangle-exclamation text-amber-500 ml-1" title="Stock bajo"></i>' : ''}
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="openProductFormModal('${p.id}')" class="text-blue-600 hover:text-blue-800 p-1.5" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteProduct('${p.id}')" class="text-red-500 hover:text-red-700 p-1.5" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openProductFormModal(prodId = null) {
+            const title = document.getElementById('prod-form-title');
+            if (prodId) {
+                const p = state.products.find(x => x.id === prodId);
+                title.textContent = 'Editar Producto FriCarne';
+                document.getElementById('prod-edit-id').value = p.id;
+                document.getElementById('prod-code').value = p.code;
+                document.getElementById('prod-dept').value = p.dept;
+                document.getElementById('prod-name').value = p.name;
+                document.getElementById('prod-unit-type').value = p.unitType;
+                document.getElementById('prod-cost').value = p.cost;
+                document.getElementById('prod-price').value = p.price;
+                document.getElementById('prod-wholesale').value = p.wholesale;
+                document.getElementById('prod-wholesale-min').value = p.wholesaleMin;
+                document.getElementById('prod-stock').value = p.stock;
+                document.getElementById('prod-min-stock').value = p.minStock;
+            } else {
+                title.textContent = 'Nuevo Producto FriCarne';
+                document.getElementById('prod-edit-id').value = '';
+                document.getElementById('prod-code').value = Math.floor(700 + Math.random() * 299);
+                document.getElementById('prod-name').value = '';
+                document.getElementById('prod-cost').value = '';
+                document.getElementById('prod-price').value = '';
+                document.getElementById('prod-wholesale').value = '';
+                document.getElementById('prod-stock').value = '20';
+            }
+            document.getElementById('modal-product-form').classList.remove('hidden');
+        }
+
+        function saveProductForm(e) {
+            e.preventDefault();
+            const editId = document.getElementById('prod-edit-id').value;
+            const data = {
+                code: document.getElementById('prod-code').value.trim(),
+                dept: document.getElementById('prod-dept').value,
+                name: document.getElementById('prod-name').value.trim(),
+                unitType: document.getElementById('prod-unit-type').value,
+                cost: parseFloat(document.getElementById('prod-cost').value),
+                price: parseFloat(document.getElementById('prod-price').value),
+                wholesale: parseFloat(document.getElementById('prod-wholesale').value),
+                wholesaleMin: parseInt(document.getElementById('prod-wholesale-min').value) || 5,
+                stock: parseFloat(document.getElementById('prod-stock').value),
+                minStock: parseFloat(document.getElementById('prod-min-stock').value) || 5,
+                quick: true
+            };
+
+            if (editId) {
+                const idx = state.products.findIndex(p => p.id === editId);
+                if (idx !== -1) state.products[idx] = { ...state.products[idx], ...data };
+                showToast('Producto actualizado correctamente');
+            } else {
+                state.products.push({ id: 'p-' + Date.now(), ...data });
+                showToast('Producto agregado al catálogo FriCarne');
+            }
+
+            saveState();
+            closeModal('modal-product-form');
+            renderInventoryTable();
+            renderQuickProductsGrid();
+        }
+
+        function deleteProduct(id) {
+            state.products = state.products.filter(p => p.id !== id);
+            saveState();
+            renderInventoryTable();
+            renderQuickProductsGrid();
+            showToast('Producto eliminado del catálogo', 'info');
+        }
+
+        // ==========================================
+        // 9. MÓDULO CLIENTES Y CRÉDITOS
+        // ==========================================
+        function renderClientsGrid() {
+            const grid = document.getElementById('clients-grid');
+            grid.innerHTML = state.clients.map(c => {
+                const available = Math.max(0, c.limit - c.balance);
+                const percent = Math.min(100, (c.balance / c.limit) * 100);
+                return `
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <h3 class="font-extrabold text-slate-800 text-base">${c.name}</h3>
+                                    <p class="text-xs text-slate-500"><i class="fa-solid fa-phone mr-1"></i>${c.phone}</p>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${c.balance > 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}">
+                                    ${c.balance > 0 ? 'Con Saldo' : 'Al Día'}
+                                </span>
+                            </div>
+
+                            <div class="mt-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-500">Saldo Pendiente:</span>
+                                    <span class="font-mono font-extrabold text-red-600 text-sm">${formatMoney(c.balance)}</span>
+                                </div>
+                                <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden my-1.5">
+                                    <div class="bg-fricarne-700 h-full" style="width: ${percent}%"></div>
+                                </div>
+                                <div class="flex justify-between text-[11px] text-slate-500">
+                                    <span>Límite: ${formatMoney(c.limit)}</span>
+                                    <span>Disp: <strong class="text-emerald-700">${formatMoney(available)}</strong></span>
+                                </div>
+                            </div>
+
+                            <div class="mt-3">
+                                <span class="text-[10px] font-bold uppercase text-slate-400">Últimos Movimientos:</span>
+                                <div class="mt-1 space-y-1 max-h-20 overflow-y-auto text-xs">
+                                    ${c.history.length === 0 ? '<p class="text-slate-400 italic text-[11px]">Sin movimientos recientes</p>' : c.history.slice(0, 3).map(h => `
+                                        <div class="flex justify-between text-slate-600">
+                                            <span>${h.date} • ${h.type}</span>
+                                            <span class="font-mono font-bold ${h.type.includes('Abono') ? 'text-emerald-600' : 'text-slate-800'}">${h.type.includes('Abono') ? '-' : '+'}${formatMoney(h.amount)}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex gap-2">
+                            <button onclick="openAbonoModal('${c.id}')" ${c.balance <= 0 ? 'disabled' : ''}
+                                class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-hand-holding-dollar"></i> Registrar Abono
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openClientFormModal() {
+            document.getElementById('modal-client-form').classList.remove('hidden');
+        }
+
+        function saveNewClient(e) {
+            e.preventDefault();
+            state.clients.push({
+                id: 'c-' + Date.now(),
+                name: document.getElementById('client-name').value.trim(),
+                phone: document.getElementById('client-phone').value.trim(),
+                limit: parseFloat(document.getElementById('client-limit').value),
+                balance: 0,
+                history: []
+            });
+            saveState();
+            closeModal('modal-client-form');
+            e.target.reset();
+            renderClientsGrid();
+            showToast('Cliente registrado con éxito');
+        }
+
+        function openAbonoModal(clientId) {
+            const client = state.clients.find(c => c.id === clientId);
+            if (!client) return;
+            document.getElementById('abono-client-id').value = client.id;
+            document.getElementById('abono-client-name').textContent = client.name;
+            document.getElementById('abono-current-balance').textContent = formatMoney(client.balance);
+            document.getElementById('abono-amount').value = client.balance.toFixed(2);
+            document.getElementById('abono-amount').max = client.balance;
+            document.getElementById('modal-client-abono').classList.remove('hidden');
+        }
+
+        function processClientAbono(e) {
+            e.preventDefault();
+            const clientId = document.getElementById('abono-client-id').value;
+            const amount = parseFloat(document.getElementById('abono-amount').value);
+            const client = state.clients.find(c => c.id === clientId);
+            if (!client || amount <= 0 || amount > client.balance + 0.01) {
+                showToast('Monto de abono inválido', 'error');
+                return;
+            }
+
+            client.balance = Math.max(0, Number((client.balance - amount).toFixed(2)));
+            client.history.unshift({
+                date: new Date().toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' }),
+                type: 'Abono Efectivo',
+                amount
+            });
+
+            // Registrar entrada en caja
+            state.movements.unshift({
+                id: 'm-' + Date.now(),
+                time: new Date().toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' }),
+                type: 'entrada',
+                reason: `Abono crédito: ${client.name}`,
+                amount
+            });
+
+            saveState();
+            closeModal('modal-client-abono');
+            renderClientsGrid();
+            showToast(`Abono de ${formatMoney(amount)} aplicado a ${client.name}`);
+        }
+
+        // ==========================================
+        // 10. MÓDULO CORTE DE CAJA
+        // ==========================================
+        function renderCorteView() {
+            let totalVentas = 0;
+            let ventasEfectivo = 0;
+            let ventasDigital = 0;
+            let ventasCredito = 0;
+            let gananciaTotal = 0;
+
+            state.sales.forEach(s => {
+                totalVentas += s.total;
+                gananciaTotal += s.profit || 0;
+                if (s.method === 'efectivo') ventasEfectivo += s.total;
+                else if (s.method === 'credito') ventasCredito += s.total;
+                else ventasDigital += s.total;
+            });
+
+            let entradas = 0;
+            let salidas = 0;
+            state.movements.forEach(m => {
+                if (m.type === 'entrada') entradas += m.amount;
+                else salidas += m.amount;
+            });
+
+            const efectivoEnGaveta = ventasEfectivo + entradas - salidas;
+
+            document.getElementById('corte-total-ventas').textContent = formatMoney(totalVentas);
+            document.getElementById('corte-tickets-count').textContent = `${state.sales.length} tickets cobrados en turno`;
+            document.getElementById('corte-efectivo-caja').textContent = formatMoney(efectivoEnGaveta);
+            document.getElementById('corte-digital').textContent = formatMoney(ventasDigital);
+            document.getElementById('corte-ganancia').textContent = formatMoney(gananciaTotal);
+            document.getElementById('corte-creditos').textContent = `Créditos otorgados: ${formatMoney(ventasCredito)}`;
+
+            // Tabla ventas
+            const salesBody = document.getElementById('corte-sales-list');
+            salesBody.innerHTML = state.sales.length === 0 
+                ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay ventas en este turno</td></tr>'
+                : state.sales.map((s, idx) => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2 px-3 font-mono font-bold text-slate-800">#${s.folio}</td>
+                        <td class="py-2 px-3 text-slate-500">${s.time}</td>
+                        <td class="py-2 px-3 uppercase text-[10px] font-bold">${s.method}</td>
+                        <td class="py-2 px-3 text-right font-mono font-bold text-emerald-700">${formatMoney(s.total)}</td>
+                        <td class="py-2 px-3 text-center">
+                            <button onclick="openReceiptModal(state.sales[${idx}])" class="text-slate-600 hover:text-fricarne-700"><i class="fa-solid fa-print"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+
+            // Tabla movimientos
+            const movBody = document.getElementById('corte-movements-list');
+            document.getElementById('corte-fondo').textContent = formatMoney(state.initialCash);
+            movBody.innerHTML = state.movements.map(m => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2 px-3 text-slate-500">${m.time}</td>
+                    <td class="py-2 px-3">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.type === 'entrada' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                            ${m.type === 'entrada' ? 'ENTRADA' : 'SALIDA'}
+                        </span>
+                    </td>
+                    <td class="py-2 px-3 text-slate-700">${m.reason}</td>
+                    <td class="py-2 px-3 text-right font-mono font-bold ${m.type === 'entrada' ? 'text-emerald-700' : 'text-amber-700'}">
+                        ${m.type === 'entrada' ? '+' : '-'}${formatMoney(m.amount)}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // ==========================================
+        // HISTORIAL DE VENTAS (solo administrador)
+        // ==========================================
+        let histSales = [], histView = [], histShown = 200, histBusy = false, histFolio = '';
+        const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const dayKey = d => new Date(d).toLocaleDateString('en-CA');
+        const dayRange = day => { const a = new Date(day + 'T00:00:00'), b = new Date(a); b.setDate(b.getDate() + 1); return [a.toISOString(), b.toISOString()]; };
+
+        function saleDay(s) {
+            if (s.ts) return dayKey(s.ts);
+            const p = String(s.date || '').split('/');
+            if (p.length === 3) {
+                let [d, m, y] = p.map(Number);
+                if (y < 100) y += 2000;
+                return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+            }
+            return '';
+        }
+
+        function histToday() { document.getElementById('hist-date').value = dayKey(Date.now()); histFolio = ''; loadHistorial(); }
+        function histShift(n) {
+            const el = document.getElementById('hist-date');
+            const d = new Date((el.value || dayKey(Date.now())) + 'T12:00:00');
+            d.setDate(d.getDate() + n);
+            el.value = dayKey(d); histFolio = ''; loadHistorial();
+        }
+        function histSearch() { histFolio = document.getElementById('hist-folio').value.trim(); loadHistorial(); }
+        function histMore() { histShown += 200; renderHistorial(); }
+        function openHistSale(i) { if (histView[i]) openReceiptModal(histView[i]); }
+
+        async function loadHistorial() {
+            if (histBusy) return;
+            const el = document.getElementById('hist-date');
+            if (!el.value) el.value = dayKey(Date.now());
+            const day = el.value, folio = histFolio;
+            histBusy = true; histShown = 200;
+            document.getElementById('hist-body').innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Cargando…</td></tr>';
+            const merged = new Map();
+            const keyOf = s => s.sid || ('f' + s.folio);
+            try {
+                if (CLOUD && sb) {
+                    for (let from = 0; ; from += 1000) {
+                        let q = sb.from('pos_sales').select('data').order('seq', { ascending: false }).range(from, from + 999);
+                        if (folio) q = q.eq('data->>folio', String(folio));
+                        else { const [a, b] = dayRange(day); q = q.gte('updated_at', a).lt('updated_at', b); }
+                        const { data, error } = await q;
+                        if (error) throw error;
+                        data.forEach(x => merged.set(keyOf(x.data), x.data));
+                        if (data.length < 1000) break;
+                    }
+                }
+            } catch (e) { showToast('No se pudo leer el historial de la nube: ' + (e.message || e), 'error'); }
+            // incluye lo del turno actual que aún no se haya subido
+            state.sales.filter(s => folio ? String(s.folio) === folio : saleDay(s) === day).forEach(s => merged.set(keyOf(s), s));
+            histSales = [...merged.values()].sort((a, b) => (+b.folio || 0) - (+a.folio || 0));
+            histBusy = false;
+            renderHistorial();
+        }
+
+        function renderHistorial() {
+            const list = histView = histSales;
+            const total = list.reduce((a, s) => a + (+s.total || 0), 0);
+            const by = {};
+            list.forEach(s => { const m = s.method || 'N/D'; by[m] = by[m] || { n: 0, t: 0 }; by[m].n++; by[m].t += +s.total || 0; });
+            const chip = (l, v) => `<div class="bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm"><div class="text-[11px] text-slate-500">${l}</div><div class="font-mono font-bold text-slate-800">${v}</div></div>`;
+            document.getElementById('hist-summary').innerHTML = chip(histFolio ? 'Folio ' + escH(histFolio) : 'Ventas del día', list.length) + chip('Total vendido', formatMoney(total))
+                + Object.entries(by).map(([m, v]) => chip(escH(m) + ' (' + v.n + ')', formatMoney(v.t))).join('');
+            const rows = list.slice(0, histShown).map((s, i) => `
+                <tr onclick="openHistSale(${i})" class="hover:bg-slate-50 cursor-pointer">
+                    <td class="py-2.5 px-3 font-mono font-bold">#${escH(s.folio)}${s.closed ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-sans font-semibold">Cerrada</span>' : ''}</td>
+                    <td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${escH(s.date)} ${escH(s.time)}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${escH(s.cashier || '-')}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${escH(s.method || '-')}</td>
+                    <td class="py-2.5 px-3 text-right font-mono font-bold">${formatMoney(+s.total || 0)}</td>
+                </tr>`).join('');
+            const more = list.length > histShown ? `<tr><td colspan="5" class="p-3 text-center"><button onclick="histMore()" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700">Mostrar más (${list.length - histShown} restantes)</button></td></tr>` : '';
+            document.getElementById('hist-body').innerHTML = list.length ? rows + more
+                : '<tr><td colspan="5" class="py-8 text-center text-slate-400">No hay ventas para esta búsqueda</td></tr>';
+        }
+
+        const isFondo = m => m.type === 'entrada' && /^Fondo/i.test(m.reason);
+
+        function openFondoModal() {
+            const i = document.getElementById('fondo-input');
+            i.value = state.initialCash;
+            document.getElementById('fondo-modal').classList.remove('hidden');
+            i.focus(); i.select();
+        }
+
+        function closeFondoModal() { document.getElementById('fondo-modal').classList.add('hidden'); }
+
+        function saveFondo() {
+            const v = parseFloat(document.getElementById('fondo-input').value);
+            if (!(v >= 0)) { showToast('Escribe un monto válido', 'error'); return; }
+            const amount = Math.round(v * 100) / 100;
+            state.initialCash = amount;
+            const m = state.movements.find(isFondo);
+            if (m) m.amount = amount;
+            else state.movements.push({ id: 'm-' + Date.now(), time: new Date().toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' }), type: 'entrada', reason: 'Fondo de apertura de caja', amount });
+            saveState();
+            renderCorteView();
+            closeFondoModal();
+            showToast('Fondo inicial actualizado a ' + formatMoney(amount), 'success');
+        }
+
+        async function performCorteZ() {
+            if (state.sales.length === 0 && state.movements.length <= 1) {
+                showToast('No hay operaciones nuevas para cerrar turno', 'info');
+                return;
+            }
+            if (CLOUD) {
+                // El historial se conserva en la nube: las ventas del turno se marcan como cerradas, no se borran
+                state.sales.forEach(s => { s.closed = true; });
+                state.movements.forEach(m => { m.closed = true; });
+                if (!(await pushChanges())) {
+                    state.sales.forEach(s => { delete s.closed; });
+                    state.movements.forEach(m => { delete m.closed; });
+                    showToast('No se pudo cerrar el turno: sin conexión con la nube. Inténtalo de nuevo.', 'error');
+                    return;
+                }
+            }
+            state.sales = [];
+            state.movements = [
+                { id: 'm-' + Date.now(), time: new Date().toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' }), type: 'entrada', reason: 'Fondo inicial nuevo turno', newTurn: true, amount: state.initialCash }
+            ];
+            saveState();
+            renderCorteView();
+            showToast('Cierre Z completado. Turno reiniciado con ' + formatMoney(state.initialCash) + ' de fondo.', 'success');
+        }
+
+        // ==========================================
+        // 11. ATAJOS DE TECLADO ESTILO ELEVENTA
+        // ==========================================
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'F1') {
+                e.preventDefault();
+                switchTab('ventas');
+            } else if (e.key === 'F2') {
+                e.preventDefault();
+                openSearchModal();
+            } else if (e.key === 'F3') {
+                e.preventDefault();
+                createNewTicket();
+            } else if (e.key === 'F10') {
+                e.preventDefault();
+                openCommonProductModal();
+            } else if (e.key === 'F12') {
+                e.preventDefault();
+                openCheckoutModal();
+            }
+        });
+
+        // Renderizado Inicial Completo
+        function renderAll() {
+            renderTicketTabs();
+            renderActiveTicket();
+            renderQuickProductsGrid();
+            renderInventoryTable();
+            renderClientsGrid();
+            renderCorteView();
+        }
+
+        // ==========================================
+        // BASE DE DATOS EN LA NUBE (Supabase) + LOGIN POR CAJERO
+        // Pega aquí los datos de tu proyecto. Si quedan vacíos, el POS funciona solo en este dispositivo.
+        // ==========================================
+        const SUPABASE_URL = 'https://vudboxfkihlhefmlxtmv.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ1ZGJveGZraWhsaGVmbWx4dG12Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNDAxNjMsImV4cCI6MjExMjkxNjE2M30.T7nBUC1sucxu7JC-17iDvMbJPcNLwuTGgBGUqb55phU';
+        const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+        const COLS = { products: 'pos_products', clients: 'pos_clients', sales: 'pos_sales', movements: 'pos_movements' };
+        const NEWEST_FIRST = { sales: true, movements: true };
+        let sb = null, session = null, cashierName = 'Local', synced = {}, pushTimer = null, poller = null;
+        const BUILD = 'v11';
+        let ROLE = CLOUD ? 'cajero' : 'admin'; // con nube nadie es admin hasta iniciar sesión; sin nube, el dispositivo es admin
+
+        const rowKey = (col, o) => col === 'sales' ? (o.sid = o.sid || (o.folio + '-' + session.user.id.slice(0, 6))) : String(o.id);
+
+        function setSync(ok) {
+            const el = document.getElementById('cashier-name');
+            el.title = ok ? 'Sincronizado' : 'Error al sincronizar: los cambios quedan en este dispositivo';
+            el.style.color = ok ? '' : '#f87171';
+        }
+
+        // Compara objetos sin importar el orden de sus campos (la nube los reordena)
+        const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
+            ? Object.keys(x).sort().reduce((a, key) => (a[key] = x[key], a), {}) : x);
+        let pushing = false, lastErrToast = 0;
+
+        function schedulePush(delay) {
+            if (!CLOUD || !session) return;
+            clearTimeout(pushTimer);
+            pushTimer = setTimeout(pushChanges, delay || 600);
+        }
+
+        async function pushChanges() {
+            pushTimer = null;
+            if (pushing) { schedulePush(1500); return false; }
+            pushing = true;
+            let firstError = null;
+            for (const [col, table] of Object.entries(COLS)) {
+                try {
+                    synced[col] = synced[col] || {};
+                    const rows = [], live = new Set();
+                    for (const o of state[col]) {
+                        if (col === 'sales' && !o.cashier) o.cashier = cashierName;
+                        const k = rowKey(col, o), j = canon(o);
+                        live.add(k);
+                        if (synced[col][k] !== j) rows.push({ id: k, data: o, updated_by: session.user.id, _j: j });
+                    }
+                    if (rows.length) {
+                        const payload = rows.map(({ _j, ...r }) => r);
+                        let error = null;
+                        const up = async (opts) => {
+                            for (let i = 0; i < payload.length; i += 400) {
+                                const res = await sb.from(table).upsert(payload.slice(i, i + 400), opts);
+                                if (res.error) return res.error;
+                            }
+                            return null;
+                        };
+                        if (ROLE === 'admin') {
+                            error = await up();
+                        } else if (col === 'products' || col === 'clients') {
+                            // El cajero solo puede actualizar (stock / saldo), no crear: el upsert exigiría permiso de crear
+                            for (const r of payload) {
+                                const res = await sb.from(table).update({ data: r.data, updated_by: r.updated_by }).eq('id', r.id);
+                                if (res.error) { error = res.error; break; }
+                            }
+                        } else {
+                            // Ventas y salidas: solo se registran nuevas
+                            error = await up({ ignoreDuplicates: true });
+                        }
+                        if (error) throw error;
+                        rows.forEach(r => synced[col][r.id] = r._j);
+                    }
+                    const gone = (col === 'sales' || col === 'movements') ? [] : Object.keys(synced[col]).filter(k => !live.has(k));
+                    if (gone.length) {
+                        const { error } = await sb.from(table).delete().in('id', gone);
+                        if (error) throw error;
+                        gone.forEach(k => delete synced[col][k]);
+                    }
+                } catch (e) {
+                    console.error(table, e);
+                    firstError = firstError || (table + ': ' + (e.message || e.code || e));
+                }
+            }
+            pushing = false;
+            if (firstError) {
+                setSync(false);
+                if (Date.now() - lastErrToast > 20000) {
+                    lastErrToast = Date.now();
+                    showToast('No se pudo subir a la nube (' + firstError + ')', 'error');
+                }
+                schedulePush(15000); // reintenta solo
+            } else setSync(true);
+            return !firstError;
+        }
+
+        let lastSeq = {}, needFull = false;
+
+        // La nube entrega máximo 1,000 filas por consulta: se pide por páginas
+        async function fetchAll(table, ascending, openOnly, afterSeq) {
+            const seen = new Map();
+            for (let from = 0; ; from += 1000) {
+                let q = sb.from(table).select('id,data,seq').order('seq', { ascending }).range(from, from + 999);
+                if (openOnly) q = q.or('data->>closed.is.null,data->>closed.neq.true');
+                if (afterSeq != null) q = q.gt('seq', afterSeq);
+                const { data, error } = await q;
+                if (error) throw error;
+                data.forEach(x => seen.set(x.id, x));
+                if (data.length < 1000) break;
+            }
+            return [...seen.values()];
+        }
+
+        async function maxSeq(table) {
+            const { data, error } = await sb.from(table).select('seq').order('seq', { ascending: false }).limit(1);
+            if (error) throw error;
+            return data.length ? data[0].seq : 0;
+        }
+
+        // Productos y clientes: siempre completos. Ventas y salidas: el turno abierto completo la primera vez; después solo lo nuevo.
+        async function pullAll(full) {
+            const out = { products: await fetchAll(COLS.products, true), clients: await fetchAll(COLS.clients, true), inc: {} };
+            for (const col of ['sales', 'movements']) {
+                const table = COLS[col];
+                if (full || lastSeq[col] == null) {
+                    const m = await maxSeq(table);
+                    out[col] = await fetchAll(table, !NEWEST_FIRST[col], true);
+                    lastSeq[col] = m;
+                } else {
+                    out[col] = null;
+                    out.inc[col] = await fetchAll(table, true, false, lastSeq[col]);
+                    if (out.inc[col].length) lastSeq[col] = out.inc[col][out.inc[col].length - 1].seq;
+                }
+            }
+            return out;
+        }
+
+        // Agrega lo nuevo que hicieron otros cajeros. Un movimiento "newTurn" avisa que se cerró el turno.
+        function mergeNew(inc) {
+            let changed = false, newTurn = false;
+            for (const col of ['sales', 'movements']) {
+                synced[col] = synced[col] || {};
+                for (const x of (inc[col] || [])) {
+                    if (synced[col][x.id] !== undefined) continue;
+                    if (x.data.newTurn) newTurn = true;
+                    synced[col][x.id] = canon(x.data);
+                    if (x.data.closed) continue;
+                    if (state[col].some(o => rowKey(col, o) === x.id)) continue;
+                    state[col].unshift(x.data);
+                    changed = true;
+                }
+            }
+            return { changed, newTurn };
+        }
+
+        function applyRemote(r, first) {
+            let changed = false, dirtyAny = false;
+            for (const col of Object.keys(COLS)) {
+                if (r[col] === null) continue; // revisión incremental: ventas y salidas se agregan aparte
+                const before = synced[col] || {};
+                // Al iniciar sesión, productos y clientes se toman de la nube; ventas y movimientos locales pendientes se conservan.
+                const keep = !first || col === 'sales' || col === 'movements';
+                const dirty = keep ? state[col].filter(o => before[rowKey(col, o)] !== canon(o)) : [];
+                const dmap = new Map(dirty.map(o => [rowKey(col, o), o]));
+                synced[col] = {};
+                const seen = new Set();
+                r[col].forEach(x => { synced[col][x.id] = canon(x.data); seen.add(x.id); });
+                let list = r[col].filter(x => !x.data.closed).map(x => dmap.has(x.id) ? dmap.get(x.id) : x.data);
+                const fresh = dirty.filter(o => !seen.has(rowKey(col, o)));
+                list = NEWEST_FIRST[col] ? [...fresh, ...list] : [...list, ...fresh];
+                if (dirty.length) dirtyAny = true;
+                if (canon(list) !== canon(state[col])) { state[col] = list; changed = true; }
+            }
+            const maxFolio = Math.max(0, ...state.sales.map(s => +s.folio || 0));
+            if (maxFolio >= state.folioCounter) { state.folioCounter = maxFolio + 1; changed = true; }
+            const fm = state.movements.find(isFondo);
+            if (fm && state.initialCash !== fm.amount) { state.initialCash = fm.amount; changed = true; }
+            if (dirtyAny) schedulePush();
+            return changed;
+        }
+
+        async function syncFromCloud(first, retry) {
+            const remote = await pullAll(first || needFull);
+            needFull = false;
+            if (first && ROLE === 'admin' && ['products', 'clients', 'sales', 'movements'].every(c => remote[c] && remote[c].length === 0)) { await pushChanges(); return; } // proyecto nuevo: sube los datos locales
+            let changed = applyRemote(remote, first);
+            if (remote.sales === null) {
+                const r = mergeNew(remote.inc);
+                changed = r.changed || changed;
+                if (r.newTurn && !retry) { needFull = true; return syncFromCloud(false, true); }
+            }
+            if (changed) {
+                try { localStorage.setItem('fricarne_pos_v1', JSON.stringify(state)); } catch (e) {}
+                renderAll();
+            }
+            setSync(true);
+        }
+
+        // El cajero solo ve Ventas y puede registrar salidas de caja. La base de datos también lo exige.
+        function applyRole() {
+            const hide = ROLE !== 'admin';
+            ['nav-productos', 'nav-clientes', 'nav-corte', 'nav-historial'].forEach(id => document.getElementById(id).style.display = hide ? 'none' : '');
+            document.querySelectorAll('button[onclick*="confirmResetDemo"], button[onclick*="\'entrada\'"]').forEach(b => b.style.display = hide ? 'none' : '');
+            if (hide) switchTab('ventas');
+        }
+
+        async function startSession(s) {
+            session = s;
+            cashierName = (s.user.user_metadata && s.user.user_metadata.name) || s.user.email.split('@')[0];
+            try {
+                const { data: r, error: rErr } = await sb.from('pos_roles').select('role').eq('user_id', s.user.id).maybeSingle();
+                if (rErr) console.error('pos_roles:', rErr);
+                ROLE = r && r.role === 'admin' ? 'admin' : 'cajero';
+            } catch (e) { ROLE = 'cajero'; }
+            document.getElementById('cashier-name').textContent = cashierName + (ROLE === 'admin' ? ' (admin)' : '');
+            applyRole();
+            document.getElementById('btn-logout').classList.remove('hidden');
+            document.getElementById('login-overlay').classList.add('hidden');
+            try { await syncFromCloud(true); }
+            catch (e) { console.error(e); setSync(false); showToast('Nube: ' + (e.message || e.code || 'sin conexión') + '. Trabajando con datos de este dispositivo', 'warning'); }
+            clearInterval(poller);
+            poller = setInterval(() => { if (!pushTimer && !pushing) syncFromCloud(false).catch(() => setSync(false)); }, 30000);
+            document.getElementById('barcode-input').focus();
+        }
+
+        async function doLogin(e) {
+            e.preventDefault();
+            const err = document.getElementById('login-error');
+            err.classList.add('hidden');
+            const { data, error } = await sb.auth.signInWithPassword({
+                email: document.getElementById('login-email').value.trim(),
+                password: document.getElementById('login-pass').value
+            });
+            if (error) { err.textContent = 'Correo o contraseña incorrectos.'; err.classList.remove('hidden'); return; }
+            await startSession(data.session);
+        }
+
+        async function logout() { await sb.auth.signOut(); location.reload(); }
+
+        function loadScript(src) {
+            return new Promise((ok, fail) => {
+                const s = document.createElement('script');
+                s.src = src; s.onload = ok; s.onerror = fail;
+                document.head.appendChild(s);
+            });
+        }
+
+        function lockWithMessage(msg) {
+            const err = document.getElementById('login-error');
+            err.textContent = msg; err.classList.remove('hidden');
+            document.getElementById('login-overlay').classList.remove('hidden');
+            document.querySelector('#login-overlay button[type=submit]').disabled = true;
+        }
+
+        async function boot() {
+            document.getElementById('build-tag').textContent = BUILD + (CLOUD ? ' · nube' : ' · local');
+            loadState();
+            renderAll();
+            updateClock();
+            setInterval(updateClock, 1000);
+            if (!CLOUD) { document.getElementById('barcode-input').focus(); return; }
+            // Con nube, la app queda bloqueada tras el login hasta que inicie sesión (nunca se entra "directo")
+            document.getElementById('login-overlay').classList.remove('hidden');
+            if (!window.supabase) {
+                try { await loadScript('https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'); } catch (e) {}
+            }
+            if (!window.supabase) { lockWithMessage('No se pudo cargar la conexión a la nube. Revisa el internet y recarga la página.'); return; }
+            sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            try {
+                // Abrir el POS con ?salir al final del enlace cierra la sesión guardada en este dispositivo
+                if (new URLSearchParams(location.search).has('salir')) {
+                    await sb.auth.signOut();
+                    history.replaceState(null, '', location.pathname);
+                }
+                const { data } = await sb.auth.getSession();
+                if (data.session) await startSession(data.session);
+            } catch (e) { console.error(e); lockWithMessage('No se pudo verificar la sesión. Revisa el internet y recarga.'); }
+        }
+
+        window.onload = boot;
+    </script>
+</body>
+</html>
